@@ -1,4 +1,3 @@
-window.__mainLoaded = true;
 const PACK = './world';
 const map = new maplibregl.Map({
     container: 'map',
@@ -180,17 +179,6 @@ map.on('load', async () => {
     if (map.getLayer('climate'))
         map.on('click', 'climate', (e) => showCard(e.features[0].properties));
 });
-function showCard(props) {
-    const card = document.getElementById('card');
-    if (!card)
-        return;
-    card.style.display = 'block';
-    const keys = Object.keys(props).filter((k) => !k.startsWith('_'));
-    card.innerHTML = '<b>' + (props.name || props.id || props.language || 'Region') + '</b><br/>' +
-        keys.map((k) => k + ': ' + props[k]).join('<br/>');
-    if (props.language)
-        showPrediction(props.language);
-}
 function setMode(m) {
     if (map.getLayer('countries'))
         map.setLayoutProperty('countries', 'visibility', m === 'country' ? 'visible' : 'none');
@@ -235,7 +223,7 @@ searchEl.addEventListener('input', async (e) => {
     if (q.length < 2)
         return;
     try {
-        const rows = await (await fetch(PACK + '/places.jsonl')).then(r => r.text());
+        const rows = await (await fetch(PACK + '/places.jsonl')).text();
         const lines = rows.split('\n').filter(Boolean);
         const matches = [];
         for (const ln of lines) {

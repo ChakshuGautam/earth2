@@ -1,4 +1,3 @@
-// @ts-nocheck
 declare const Go: any;
 declare const maplibregl: any;
 
@@ -197,15 +196,6 @@ map.on('load', async () => {
   if (map.getLayer('climate')) map.on('click', 'climate', (e: any) => showCard(e.features[0].properties));
 });
 
-function showCard(props: any) {
-  const card = document.getElementById('card');
-  if (!card) return;
-  card.style.display = 'block';
-  const keys = Object.keys(props).filter((k: string) => !k.startsWith('_'));
-  card.innerHTML = '<b>' + (props.name || props.id || props.language || 'Region') + '</b><br/>' +
-    keys.map((k: string) => k + ': ' + props[k]).join('<br/>');
-  if (props.language) showPrediction(props.language);
-}
 
 function setMode(m: string) {
   if (map.getLayer('countries')) map.setLayoutProperty('countries', 'visibility', m === 'country' ? 'visible' : 'none');
@@ -247,7 +237,7 @@ searchEl.addEventListener('input', async (e: Event) => {
   box.innerHTML = '';
   if (q.length < 2) return;
   try {
-    const rows = await (await fetch(PACK + '/places.jsonl')).then(r => r.text());
+    const rows = await (await fetch(PACK + '/places.jsonl')).text();
     const lines = rows.split('\n').filter(Boolean);
     const matches: Place[] = [];
     for (const ln of lines) {
