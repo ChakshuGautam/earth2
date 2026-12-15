@@ -267,7 +267,7 @@ async function loadWasm() {
     try {
         const GoCtor = globalThis.Go || window.Go;
         const go = new GoCtor();
-        const res = await WebAssembly.instantiateStreaming(fetch('./earth2.wasm'), go.importObject);
+        const res = await WebAssembly.instantiateStreaming(fetch('./earth2.wasm?v=2'), go.importObject);
         go.run(res.instance);
         wasmReady = true;
         return true;
