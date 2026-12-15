@@ -1,0 +1,155 @@
+package core
+
+import (
+	"math"
+)
+
+type Feature struct {
+	Type       string         `json:"type"`
+	Properties map[string]any `json:"properties"`
+	Geometry   map[string]any `json:"geometry"`
+}
+
+type FeatureCollection struct {
+	Type     string    `json:"type"`
+	Features []Feature `json:"features"`
+}
+
+func q(v float64) int64 { return int64(math.Round(v * 1e6)) }
+
+type qpt struct{ x, y int64 }
+
+func qkey(lon, lat float64) qpt { return qpt{q(lon), q(lat)} }
+
+// RegionsFromLabels builds a FeatureCollection where each contiguous region of
+// cells sharing the same label becomes one polygon (or multipolygon). Cells
+// with label < 0 are skipped. prop maps a label to feature properties.
+func RegionsFromLabels(g *Grid, labels []int, prop func(label int) map[string]any) *FeatureCollection {
+	fc := &FeatureCollection{Type: "FeatureCollection"}
+
+	// edge key -> cells sharing it
+	type edgeKey struct{ a, b qpt }
+	canonical := func(a, b qpt) edgeKey {
+		if a.x > b.x || (a.x == b.x && a.y > b.y) {
+			a, b = b, a
+		}
+		return edgeKey{a, b}
+	}
+	edgeCells := map[edgeKey][]int{}
+	for c := range g.Cells {
+		corners := g.Cells[c].Corners
+		n := len(corners)
+		for i := 0; i < n; i++ {
+			j := (i + 1) % n
+			a := qkey(corners[i][0], corners[i][1])
+			b := qkey(corners[j][0], corners[j][1])
+			ek := canonical(a, b)
+			edgeCells[ek] = append(edgeCells[ek], c)
+		}
+	}
+
+	type dEdge struct {
+		s, e   [2]float64
+		sk, ek qpt
+	}
+	byLabel := map[int][]dEdge{}
+	for c := range g.Cells {
+		lab := labels[c]
+		if lab < 0 {
+			continue
+		}
+		corners := g.Cells[c].Corners
+		n := len(corners)
+		for i := 0; i < n; i++ {
+			j := (i + 1) % n
+			a := qkey(corners[i][0], corners[i][1])
+			b := qkey(corners[j][0], corners[j][1])
+			ek := canonical(a, b)
+			others := edgeCells[ek]
+			otherLab := -2
+			for _, oc := range others {
+				if oc == c {
+					continue
+				}
+				otherLab = labels[oc]
+				break
+			}
+			if otherLab == lab {
+				continue
+			}
+			byLabel[lab] = append(byLabel[lab], dEdge{
+				s:  [2]float64{corners[i][0], corners[i][1]},
+				e:  [2]float64{corners[j][0], corners[j][1]},
+				sk: a, ek: b,
+			})
+		}
+	}
+
+	for lab, edges := range byLabel {
+		startMap := map[qpt][]int{}
+		for idx, ed := range edges {
+			startMap[ed.sk] = append(startMap[ed.sk], idx)
+		}
+		used := make([]bool, len(edges))
+		var rings [][][]float64
+		for startIdx := 0; startIdx < len(edges); startIdx++ {
+			if used[startIdx] {
+				continue
+			}
+			var ring [][2]float64
+			cur := startIdx
+			for !used[cur] {
+				used[cur] = true
+				ring = append(ring, edges[cur].s)
+				nextPt := edges[cur].ek
+				nxt := -1
+				for _, cand := range startMap[nextPt] {
+					if !used[cand] {
+						nxt = cand
+						break
+					}
+				}
+				if nxt == -1 {
+					break
+				}
+				cur = nxt
+				if cur == startIdx {
+					break
+				}
+			}
+			if len(ring) >= 3 {
+				rr := make([][]float64, len(ring)+1)
+				for i, p := range ring {
+					rr[i] = []float64{p[0], p[1]}
+				}
+				rr[len(ring)] = []float64{ring[0][0], ring[0][1]}
+				rings = append(rings, rr)
+			}
+		}
+		if len(rings) == 0 {
+			continue
+		}
+		var geom map[string]any
+		if len(rings) == 1 {
+			geom = map[string]any{"type": "Polygon", "coordinates": rings[0]}
+		} else {
+			mp := make([][][][]float64, len(rings))
+			for i, r := range rings {
+				mp[i] = [][][]float64{r}
+			}
+			geom = map[string]any{"type": "MultiPolygon", "coordinates": mp}
+		}
+		props := map[string]any{}
+		if prop != nil {
+			for k, v := range prop(lab) {
+				props[k] = v
+			}
+		}
+		fc.Features = append(fc.Features, Feature{
+			Type:       "Feature",
+			Properties: props,
+			Geometry:   geom,
+		})
+	}
+	return fc
+}

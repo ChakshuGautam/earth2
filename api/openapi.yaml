@@ -1,0 +1,54 @@
+openapi: 3.0.3
+info:
+  title: Earth-2 API
+  version: 1.0.0
+paths:
+  /v1/worlds:
+    get:
+      summary: List worlds
+      responses:
+        '200':
+          description: OK
+  /v1/worlds/{version}/places:
+    get:
+      summary: List places
+      parameters:
+        - in: query
+          name: level
+          schema: { type: string }
+        - in: query
+          name: parent
+          schema: { type: string }
+      responses:
+        '200': { description: OK }
+  /v1/worlds/{version}/languages:
+    get:
+      summary: List languages
+      responses:
+        '200': { description: OK }
+  /v1/worlds/{version}/history/{year}:
+    get:
+      summary: Language areas for a year
+      responses:
+        '200': { description: OK }
+  /v1/people:
+    get:
+      summary: Generate people
+      parameters:
+        - in: query
+          name: count
+          schema: { type: integer }
+        - in: query
+          name: seed
+          schema: { type: string }
+      responses:
+        '200': { description: OK }
+  /v1/search:
+    get:
+      summary: Search places
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+      responses:
+        '200': { description: OK }

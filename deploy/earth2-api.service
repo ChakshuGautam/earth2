@@ -1,0 +1,12 @@
+[Unit]
+Description=Earth-2 API
+After=network.target
+
+[Service]
+Environment=EARTH2_PACK_DIR=/var/lib/earth2/world
+Environment=PORT=8080
+ExecStart=/usr/local/bin/earth2-api
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
