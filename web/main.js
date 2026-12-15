@@ -180,7 +180,8 @@ async function loadWasm() {
     if (wasmReady)
         return true;
     try {
-        const go = new Go();
+        const GoCtor = globalThis.Go || window.Go;
+    const go = new GoCtor();
         const res = await WebAssembly.instantiateStreaming(fetch('./earth2.wasm'), go.importObject);
         go.run(res.instance);
         wasmReady = true;
