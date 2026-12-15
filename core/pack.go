@@ -293,9 +293,6 @@ func WritePack(dir string, w *World) error {
 		hf.Close()
 	}
 
-	// tiles.pmtiles placeholder
-	os.WriteFile(filepath.Join(dir, "tiles.pmtiles"), []byte{}, 0644)
-
 	// manifest.json
 	files := []string{}
 	filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {

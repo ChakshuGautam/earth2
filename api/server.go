@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -8,7 +10,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-
 )
 
 func main() {
@@ -191,23 +192,99 @@ func (s *Server) handlePeople(w http.ResponseWriter, r *http.Request) {
 	if count <= 0 {
 		count = 10
 	}
-	if count > 1000 {
-		count = 1000
+	if count > 10000 {
+		count = 10000
 	}
 	seed := r.URL.Query().Get("seed")
 	if seed == "" {
 		seed = "demo"
 	}
-	// deterministic simple people using pack names
-	people := make([]map[string]any, count)
-	for i := 0; i < count; i++ {
-		people[i] = map[string]any{
-			"id":    fmt.Sprintf("e2:person:%d", i),
-			"seed":  seed,
-			"index": i,
+	// load names from the first language pack
+	givenNames, surnames := loadNames(s.PackDir)
+	if len(givenNames) == 0 {
+		givenNames = []string{"Ari", "Bex", "Cal", "Dex"}
+	}
+	if len(surnames) == 0 {
+		surnames = []string{"Smith", "Jones"}
+	}
+	// load places for district assignment
+	places, _ := s.readJSONL("places.jsonl")
+	var districts []string
+	for _, pl := range places {
+		if pl["level"] == "district" {
+			districts = append(districts, fmt.Sprint(pl["id"]))
 		}
 	}
-	writeJSON(w, map[string]any{"people": people})
+	if len(districts) == 0 {
+		districts = []string{"d0"}
+	}
+	people := make([]map[string]any, count)
+	for i := 0; i < count; i++ {
+		gn := givenNames[hmacIndex(seed, "given", i, len(givenNames))]
+		sn := surnames[hmacIndex(seed, "surname", i, len(surnames))]
+		dist := districts[hmacIndex(seed, "district", i, len(districts))]
+		age := 18 + hmacIndex(seed, "age", i, 68)
+		people[i] = map[string]any{
+			"id":        fmt.Sprintf("e2:person:%s:%d", seed, i),
+			"given":     gn,
+			"surname":   sn,
+			"full_name": gn + " " + sn,
+			"district":  dist,
+			"age":       age,
+			"age_band":  fmt.Sprintf("%d-%d", (age/10)*10, (age/10)*10+9),
+		}
+	}
+	writeJSON(w, map[string]any{"people": people, "count": count, "seed": seed})
+}
+
+func loadNames(packDir string) ([]string, []string) {
+	entries, _ := os.ReadDir(filepath.Join(packDir, "names"))
+	var given, surnames []string
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(packDir, "names", e.Name()))
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(string(data), "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" {
+				continue
+			}
+			var m map[string]any
+			if err := json.Unmarshal([]byte(line), &m); err != nil {
+				continue
+			}
+			nm, _ := m["name"].(string)
+			typ, _ := m["type"].(string)
+			if typ == "given" {
+				given = append(given, nm)
+			} else if typ == "surname" {
+				surnames = append(surnames, nm)
+			}
+		}
+		// one language file is enough
+		if len(given) > 0 && len(surnames) > 0 {
+			break
+		}
+	}
+	return given, surnames
+}
+
+func hmacIndex(seed, attr string, i, mod int) int {
+	if mod <= 0 {
+		return 0
+	}
+	mac := hmac.New(sha256.New, []byte(seed+":earth2-people"))
+	mac.Write([]byte(fmt.Sprintf("%s|%d", attr, i)))
+	h := mac.Sum(nil)
+	v := 0
+	for _, b := range h[:4] {
+		v = v*256 + int(b)
+	}
+	return v % mod
 }
 
 func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {

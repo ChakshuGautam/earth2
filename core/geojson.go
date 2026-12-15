@@ -85,6 +85,34 @@ func RegionsFromLabels(g *Grid, labels []int, prop func(label int) map[string]an
 		}
 	}
 
+	// Labels that cover the entire grid (a single region) have no boundary
+	// edges and would otherwise vanish. Emit a world-covering rectangle for
+	// each such label.
+	present := map[int]bool{}
+	for _, lab := range labels {
+		if lab >= 0 {
+			present[lab] = true
+		}
+	}
+	for lab := range present {
+		if _, ok := byLabel[lab]; ok {
+			continue
+		}
+		// world-covering polygon
+		ring := [][]float64{{-180, -90}, {180, -90}, {180, 90}, {-180, 90}, {-180, -90}}
+		props := map[string]any{}
+		if prop != nil {
+			for k, v := range prop(lab) {
+				props[k] = v
+			}
+		}
+		fc.Features = append(fc.Features, Feature{
+			Type:       "Feature",
+			Properties: props,
+			Geometry:   map[string]any{"type": "Polygon", "coordinates": []interface{}{ring}},
+		})
+	}
+
 	for lab, edges := range byLabel {
 		startMap := map[qpt][]int{}
 		for idx, ed := range edges {
