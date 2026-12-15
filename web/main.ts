@@ -200,7 +200,7 @@ async function initMap() {
   if (map.getLayer('languages')) map.on('click', 'languages', (e: any) => showCard(e.features[0].properties));
   if (map.getLayer('climate')) map.on('click', 'climate', (e: any) => showCard(e.features[0].properties));
 }
-setTimeout(() => { initMap().then(() => { const d=document.createElement('div'); d.style.cssText='position:fixed;top:0;right:0;background:rgba(0,0,0,.7);color:#fff;padding:6px;font-size:11px;z-index:9999;'; d.textContent='initMap OK countries=' + (countryData&&countryData.features?countryData.features.length:'null'); document.body.appendChild(d); }).catch(e => { const d=document.createElement('div'); d.style.cssText='position:fixed;top:0;right:0;background:red;color:#fff;padding:6px;font-size:11px;z-index:9999;'; d.textContent='initMap ERROR: ' + e.message; document.body.appendChild(d); console.error(e); }); }, 100);
+initMap().then(() => { console.log('INITMAP_DONE', countryData && countryData.features && countryData.features.length); }).catch(e => { console.error('INITMAP_FAIL', e); const d=document.createElement('div'); d.style.cssText='position:fixed;top:0;right:0;background:red;color:#fff;padding:6px;font-size:11px;z-index:9999;'; d.textContent='initMap ERROR: ' + e.message; document.body.appendChild(d); });
 
 
 function setMode(m: string) {
