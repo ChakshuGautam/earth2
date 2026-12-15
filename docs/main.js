@@ -1,3 +1,4 @@
+window.__mainLoaded = true;
 const PACK = './world';
 const map = new maplibregl.Map({
     container: 'map',
