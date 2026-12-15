@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Earth-2</title>
-  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.0.0/dist/maplibre-gl.css" />
-  <script src="https://unpkg.com/maplibre-gl@5.0.0/dist/maplibre-gl.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" />
+  <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
   <script src="./wasm_exec.js"></script>
   <style>
     body { margin:0; font-family: system-ui, sans-serif; }
@@ -36,6 +36,9 @@
       <label>Year <input id="year" type="range" min="0" max="8000" step="500" value="0" style="width:200px" /></label>
       <span id="yearVal">0</span>
     </div>
+    <div class="row" id="flyButtons">3D:
+      <button id="flyCity">City</button> <button id="flyMountains">Mountains</button> <button id="flyForest">Forest</button> <button id="flyGlobe">Globe</button>
+    </div>
     <div class="row">
       <input id="search" placeholder="Search places..." style="width:100%" />
     </div>
@@ -55,7 +58,7 @@
     <div class="fictional">Fictional world. All names and places are invented.</div>
   </div>
   <div id="card"></div>
-  <script src="./main.js?v=9"></script>
+  <script src="./main.js?v=11"></script>
   <div id="status" style="position:fixed;bottom:34px;right:10px;background:rgba(255,255,255,.85);padding:2px 8px;font-size:11px;border-radius:4px"></div>
 </body>
 </html>

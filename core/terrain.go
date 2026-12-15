@@ -19,10 +19,23 @@ type Terrain struct {
 	Rain      []float64 `json:"rain"` // annual precipitation index, 0..1
 	LapseRate float64   `json:"lapse_rate"`
 	Neigh     [][]int   `json:"neigh"`
+	// Mountain is 1 at a plate collision and fades with distance (the same
+	// fade as tectonic uplift); clients use it to raise ridged ranges.
+	Mountain []float64 `json:"mountain"`
+	// Towns are the settlements, for client-side town generation.
+	Towns []TerrainTown `json:"towns"`
 	// CellKm is the mean cell spacing, so clients can scale detail noise.
 	CellKm float64 `json:"cell_km"`
 	// Rivers are polylines (lon, lat) traced down the drainage network.
 	Rivers []River `json:"rivers"`
+}
+
+type TerrainTown struct {
+	Lon        float64 `json:"lon"`
+	Lat        float64 `json:"lat"`
+	Population int64   `json:"pop"`
+	Rank       int     `json:"rank"`
+	Capital    bool    `json:"capital,omitempty"`
 }
 
 type River struct {
@@ -45,6 +58,7 @@ func BuildTerrain(p *Planet) *Terrain {
 		Neigh:     make([][]int, n),
 		TempSea:   make([]float64, n),
 		Rain:      make([]float64, n),
+		Mountain:  make([]float64, n),
 		LapseRate: p.Settings.LapseRate,
 		CellKm:    math.Sqrt(p.CellAreaMean),
 	}
@@ -62,6 +76,14 @@ func BuildTerrain(p *Planet) *Terrain {
 		t.Neigh[i] = c.Neigh
 		t.TempSea[i] = round(p.TempC[i]+p.Settings.LapseRate*p.ElevKm[i], 1e2)
 		t.Rain[i] = round(p.Rain[i], 1e3)
+		if fade := p.Settings.UpliftFadeKm; fade > 0 && p.Land[i] {
+			t.Mountain[i] = round(math.Exp(-p.DistToCollisionKm[i]/fade), 1e3)
+		}
+	}
+
+	for _, st := range p.Settlements {
+		c := g.Cells[st.Cell]
+		t.Towns = append(t.Towns, TerrainTown{Lon: round(c.Lon, 1e5), Lat: round(c.Lat, 1e5), Population: st.Population, Rank: st.Rank})
 	}
 
 	// Rivers: start at river cells that no other river cell drains into and

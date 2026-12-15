@@ -43,7 +43,8 @@ const map: any = new maplibregl.Map({
   style: { version: 8, projection: { type: 'globe' }, glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf', sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#0e2a5c' } }] },
   center: [0, 20],
   zoom: 2.2,
-  maxZoom: 13
+  maxZoom: 17.5,
+  maxPitch: 85
 });
 (window as any).__map = map;
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
@@ -60,7 +61,7 @@ function loadTerrain(terrain: any, seed: string): Promise<void> {
   if (!terrainWorkers.length) {
     const n = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
     for (let i = 0; i < n; i++) {
-      const w = new Worker('./terrain-worker.js?v=2');
+      const w = new Worker('./terrain-worker.js?v=3');
       w.onmessage = (e: MessageEvent) => {
         const m: any = e.data;
         if (m.type === 'tile' && tileWaiters.has(m.id)) { tileWaiters.get(m.id)!(m); tileWaiters.delete(m.id); }
@@ -78,19 +79,45 @@ function loadTerrain(terrain: any, seed: string): Promise<void> {
   }))).then(() => undefined);
   return terrainReady;
 }
-maplibregl.addProtocol('e2terrain', async (params: any) => {
-  // e2terrain://<version>/<z>/<x>/<y>
-  const [, , , z, x, y] = params.url.split('/');
-  if (terrainReady) await terrainReady;
-  const id = ++tileSeq;
-  const w = terrainWorkers[id % terrainWorkers.length];
-  const m: any = await new Promise(resolve => { tileWaiters.set(id, resolve); w.postMessage({ type: 'tile', id, z: +z, x: +x, y: +y }); });
-  if (m.error) throw new Error(m.error);
-  return { data: m.buf };
-});
+// e2terrain (colour), e2dem (terrarium elevation), e2vec (MVT): <scheme>://<version>/<z>/<x>/<y>
+for (const [scheme, kind] of [['e2terrain', 'tile'], ['e2dem', 'dem'], ['e2vec', 'vec']]) {
+  maplibregl.addProtocol(scheme, async (params: any) => {
+    const [, , , z, x, y] = params.url.split('/');
+    if (terrainReady) await terrainReady;
+    const id = ++tileSeq;
+    // route by tile so colour, elevation and vectors of a tile share one worker's cache
+    const w = terrainWorkers[(((+x * 73856093) ^ (+y * 19349663) ^ (+z * 83492791)) >>> 0) % terrainWorkers.length];
+    const m: any = await new Promise(resolve => { tileWaiters.set(id, resolve); w.postMessage({ type: kind, id, z: +z, x: +x, y: +y }); });
+    if (m.error) throw new Error(m.error);
+    return { data: m.buf };
+  });
+}
 function riversGeoJSON(terrain: any) {
   return { type: 'FeatureCollection', features: (terrain.rivers || []).map((r: any) => ({
     type: 'Feature', properties: { flow: r.flow }, geometry: { type: 'LineString', coordinates: r.coords } })) };
+}
+// 3D shortcuts: the largest city, the highest mountain belt, the densest forest.
+function setupFlyButtons(terrain: any) {
+  const n = terrain.lat.length;
+  let peak = -1, wood = -1, bestP = -1, bestW = -1;
+  for (let i = 0; i < n; i++) {
+    const h = terrain.height[i];
+    if (h <= 0) continue;
+    const p = h + 2 * (terrain.mountain ? terrain.mountain[i] : 0);
+    if (p > bestP) { bestP = p; peak = i; }
+    const t = terrain.temp_sea[i] - (terrain.lapse_rate || 6.5) * h;
+    const w = Math.min(terrain.rain[i], 0.4) * (t > 0 ? 1 : 0) * (h < 1.2 ? 1 : 0.3);
+    if (w > bestW) { bestW = w; wood = i; }
+  }
+  const town = (terrain.towns || []).reduce((a: any, b: any) => (!a || b.pop > a.pop ? b : a), null);
+  const fly = (lon: number, lat: number, zoom: number, pitch: number, bearing: number) =>
+    map.flyTo({ center: [lon, lat], zoom, pitch, bearing, duration: 4000, essential: true });
+  const bind = (id: string, fn: () => void) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  bind('flyCity', () => town && fly(town.lon, town.lat, 14.6, 66, 28));
+  bind('flyMountains', () => peak >= 0 && fly(terrain.lon[peak], terrain.lat[peak], 11.2, 72, -20));
+  bind('flyForest', () => wood >= 0 && fly(terrain.lon[wood], terrain.lat[wood], 14.8, 68, 40));
+  bind('flyGlobe', () => map.flyTo({ zoom: 2.2, pitch: 0, bearing: 0, duration: 3000 }));
+  (window as any).__flyTargets = { town, peak: peak >= 0 ? [terrain.lon[peak], terrain.lat[peak]] : null, wood: wood >= 0 ? [terrain.lon[wood], terrain.lat[wood]] : null };
 }
 function setStatus(msg: string) {
   const el = document.getElementById('status');
@@ -233,14 +260,21 @@ async function initMap() {
   }
 
   let terrain: any = null;
-  try { terrain = await (await fetch(PACK + '/terrain.json?v=7')).json(); } catch (e) { console.warn(e); }
+  try { terrain = await (await fetch(PACK + '/terrain.json?v=8')).json(); } catch (e) { console.warn(e); }
   let seed = 'earth2';
   try { seed = (await (await fetch(PACK + '/settings.json?v=7')).json()).seed || seed; } catch (e) { /* default */ }
   if (terrain) loadTerrain(terrain, seed);
 
   await mapLoaded;
   if (terrain) {
-    map.addSource('terrain', { type: 'raster', tiles: ['e2terrain://' + terrainVersion + '/{z}/{x}/{y}'], tileSize: 256, maxzoom: 13 });
+    map.addSource('terrain', { type: 'raster', tiles: ['e2terrain://' + terrainVersion + '/{z}/{x}/{y}'], tileSize: 256, maxzoom: 15 });
+    map.addSource('dem', { type: 'raster-dem', tiles: ['e2dem://' + terrainVersion + '/{z}/{x}/{y}'], tileSize: 256, maxzoom: 14, encoding: 'terrarium' });
+    map.addSource('objects', { type: 'vector', tiles: ['e2vec://' + terrainVersion + '/{z}/{x}/{y}'], minzoom: 13, maxzoom: 14 });
+    try { map.setTerrain({ source: 'dem', exaggeration: 1.3 }); } catch (e) { console.warn('terrain', e); }
+    try {
+      map.setSky({ 'sky-color': '#6fa6dc', 'horizon-color': '#dbe7f2', 'fog-color': '#d6e0ea', 'sky-horizon-blend': 0.6,
+        'horizon-fog-blend': 0.7, 'fog-ground-blend': 0.35, 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 8, 0] });
+    } catch (e) { console.warn('sky', e); }
     map.addLayer({ id: 'terrain', type: 'raster', source: 'terrain', paint: { 'raster-fade-duration': 150 } });
     map.addSource('rivers', { type: 'geojson', data: riversGeoJSON(terrain) });
     map.addLayer({ id: 'rivers', type: 'line', source: 'rivers', layout: { 'line-cap': 'round', 'line-join': 'round' },
@@ -306,6 +340,19 @@ async function initMap() {
       paint: { 'fill-color': ['coalesce', ['get', '_color'], '#cccccc'], 'fill-opacity': 0.45 },
       layout: { visibility: 'none' } });
   }
+
+  if (map.getSource('objects')) {
+    map.addLayer({ id: 'streets', type: 'line', source: 'objects', 'source-layer': 'streets', minzoom: 13,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': ['match', ['get', 'cls'], 'main', '#f4efe4', '#e6e0d4'],
+        'line-width': ['interpolate', ['exponential', 2], ['zoom'], 13, ['match', ['get', 'cls'], 'main', 1.5, 0.7], 17, ['match', ['get', 'cls'], 'main', 14, 8]] } });
+    map.addLayer({ id: 'trees', type: 'fill-extrusion', source: 'objects', 'source-layer': 'trees', minzoom: 13,
+      paint: { 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-opacity': 1 } });
+    map.addLayer({ id: 'buildings', type: 'fill-extrusion', source: 'objects', 'source-layer': 'buildings', minzoom: 13,
+      paint: { 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 1,
+        'fill-extrusion-vertical-gradient': true } });
+  }
+  if (terrain) setupFlyButtons(terrain);
 
   map.on('click', 'countries', (e: any) => showCard(e.features[0].properties));
   if (map.getLayer('languages')) map.on('click', 'languages', (e: any) => showCard(e.features[0].properties));
@@ -438,6 +485,9 @@ runLabBtn.addEventListener('click', async () => {
     const t = JSON.parse(result.terrainJSON);
     await loadTerrain(t, seed);
     map.getSource('terrain').setTiles(['e2terrain://' + terrainVersion + '/{z}/{x}/{y}']);
+    if (map.getSource('dem')) map.getSource('dem').setTiles(['e2dem://' + terrainVersion + '/{z}/{x}/{y}']);
+    if (map.getSource('objects')) map.getSource('objects').setTiles(['e2vec://' + terrainVersion + '/{z}/{x}/{y}']);
+    setupFlyButtons(t);
     if (map.getSource('rivers')) map.getSource('rivers').setData(riversGeoJSON(t));
     if (result.roadsGeoJSON && map.getSource('roads')) map.getSource('roads').setData(JSON.parse(result.roadsGeoJSON));
   }
