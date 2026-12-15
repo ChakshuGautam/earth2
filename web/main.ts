@@ -61,7 +61,7 @@ function loadTerrain(terrain: any, seed: string): Promise<void> {
   if (!terrainWorkers.length) {
     const n = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
     for (let i = 0; i < n; i++) {
-      const w = new Worker('./terrain-worker.js?v=3');
+      const w = new Worker('./terrain-worker.js?v=4');
       w.onmessage = (e: MessageEvent) => {
         const m: any = e.data;
         if (m.type === 'tile' && tileWaiters.has(m.id)) { tileWaiters.get(m.id)!(m); tileWaiters.delete(m.id); }
@@ -114,7 +114,7 @@ function setupFlyButtons(terrain: any) {
     map.flyTo({ center: [lon, lat], zoom, pitch, bearing, duration: 4000, essential: true });
   const bind = (id: string, fn: () => void) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
   bind('flyCity', () => town && fly(town.lon, town.lat, 14.6, 66, 28));
-  bind('flyMountains', () => peak >= 0 && fly(terrain.lon[peak], terrain.lat[peak], 11.2, 72, -20));
+  bind('flyMountains', () => peak >= 0 && fly(terrain.lon[peak], terrain.lat[peak], 10.3, 72, -20));
   bind('flyForest', () => wood >= 0 && fly(terrain.lon[wood], terrain.lat[wood], 14.8, 68, 40));
   bind('flyGlobe', () => map.flyTo({ zoom: 2.2, pitch: 0, bearing: 0, duration: 3000 }));
   (window as any).__flyTargets = { town, peak: peak >= 0 ? [terrain.lon[peak], terrain.lat[peak]] : null, wood: wood >= 0 ? [terrain.lon[wood], terrain.lat[wood]] : null };

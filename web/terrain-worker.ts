@@ -70,8 +70,9 @@
   }
   // Returns [fbm, ridged] in roughly [-1, 1] and [0, 1]. Fine octaves are
   // weaker than coarse ones (gain 0.4 after the third), as on real terrain.
+  const RIDGE_GAIN = 0.72, RIDGE_OCT = 7, MTN_AMP = 1.8;
   function fractal(x: number, y: number, z: number, f0: number, oct: number, off: number): [number, number] {
-    let f = f0, a = 1, sum = 0, norm = 0, ridge = 0, rnorm = 0, prev = 1;
+    let f = f0, a = 1, ar = 1, sum = 0, norm = 0, ridge = 0, rnorm = 0, prev = 1;
     for (let i = 0; i < oct; i++) {
       const n = perlin(x * f + off, y * f + off * 1.7, z * f - off);
       sum += a * n; norm += a;
@@ -79,9 +80,11 @@
       // so detail gathers on crests and valleys stay smoother
       let r = 1 - Math.abs(n * 1.4);
       r *= r;
-      ridge += a * r * prev; rnorm += a;
+      ridge += ar * r * prev; rnorm += ar;
       prev = Math.min(1, r * 1.6);
-      f *= 2.03; a *= i < 3 ? 0.5 : 0.4;
+      // ridges keep more fine-scale energy than lowland noise: mountains
+      // have ~1.5 km of relief over ~8 km, plains do not
+      f *= 2.03; a *= i < 3 ? 0.5 : 0.4; ar *= i < RIDGE_OCT ? RIDGE_GAIN : 0.4; // octave i is ~186/2^i km
     }
     return [sum / norm, ridge / rnorm];
   }
@@ -217,7 +220,7 @@
           // ridges where the ground is high or a plate collision is near
           const m = Math.min(1, Math.max(smooth(0.5, 2.0, hb), 1.3 * mt));
           const relief = (1 - m) * fb + m * (rg * 1.8 - 0.75); // ridges up, valleys cut below the base
-          const amp = 0.12 + 0.3 * Math.max(hb, 0) + 0.9 * mt;
+          const amp = 0.12 + 0.3 * Math.max(hb, 0) + MTN_AMP * mt;
           f.hf[k] = Math.max(0.003, Math.max(hb, 0.02) + amp * relief);
         } else {
           f.hf[k] = Math.min(-0.005, hb + 0.35 * fb);
