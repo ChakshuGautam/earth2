@@ -1,3 +1,4 @@
+console.log("MAINJS_LOADED");
 declare const Go: any;
 declare const maplibregl: any;
 
