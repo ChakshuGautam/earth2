@@ -263,6 +263,13 @@ func WritePack(dir string, w *World) error {
 		tf.Close()
 	}
 
+	// roads: routed between settlements over the terrain
+	{
+		rf, _ := os.Create(filepath.Join(dir, "geometry", "roads.geojson"))
+		json.NewEncoder(rf).Encode(RoadsGeoJSON(w.Planet, BuildRoads(w.Planet)))
+		rf.Close()
+	}
+
 	// history frames
 	for y := 0; y <= s.LanguageYears; y += 500 {
 		step := s.StepOfYear(y)

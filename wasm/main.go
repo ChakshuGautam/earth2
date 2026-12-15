@@ -163,6 +163,7 @@ func generate(this js.Value, args []js.Value) any {
 	landJSON, _ := json.Marshal(landFC)
 
 	terrainJSON, _ := json.Marshal(core.BuildTerrain(p))
+	roadsJSON, _ := json.Marshal(core.RoadsGeoJSON(p, core.BuildRoads(p)))
 	countryJSON, _ := json.Marshal(countryFC)
 	langJSON, _ := json.Marshal(langFC)
 
@@ -174,6 +175,7 @@ func generate(this js.Value, args []js.Value) any {
 		"countryGeoJSON":  string(countryJSON),
 		"landGeoJSON":     string(landJSON),
 		"terrainJSON":     string(terrainJSON),
+		"roadsGeoJSON":    string(roadsJSON),
 		"languageGeoJSON": string(langJSON),
 	}
 }
