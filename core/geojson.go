@@ -164,15 +164,12 @@ func RegionsFromLabels(g *Grid, labels []int, prop func(label int) map[string]an
 		if len(rings) == 0 {
 			continue
 		}
+		polys := assemblePolygons(rings)
 		var geom map[string]any
-		if len(rings) == 1 {
-			geom = map[string]any{"type": "Polygon", "coordinates": [][][]float64{rings[0]}}
+		if len(polys) == 1 {
+			geom = map[string]any{"type": "Polygon", "coordinates": polys[0]}
 		} else {
-			mp := make([][][][]float64, len(rings))
-			for i, r := range rings {
-				mp[i] = [][][]float64{r}
-			}
-			geom = map[string]any{"type": "MultiPolygon", "coordinates": mp}
+			geom = map[string]any{"type": "MultiPolygon", "coordinates": polys}
 		}
 		props := map[string]any{}
 		if prop != nil {
@@ -230,5 +227,79 @@ func unwrapRing(ring [][2]float64) [][]float64 {
 		out = append(out, []float64{end, first[1]}, []float64{end, pole}, []float64{first[0], pole})
 	}
 	out = append(out, []float64{first[0], first[1]})
+	return out
+}
+
+// ringArea is the planar signed area of a closed ring in lon/lat space
+// (positive = counter-clockwise).
+func ringArea(r [][]float64) float64 {
+	a := 0.0
+	for i := 0; i+1 < len(r); i++ {
+		a += r[i][0]*r[i+1][1] - r[i+1][0]*r[i][1]
+	}
+	return a / 2
+}
+
+// pointInRing is an even-odd test of (x, y) against a closed ring.
+func pointInRing(x, y float64, r [][]float64) bool {
+	in := false
+	for i, j := 0, len(r)-1; i < len(r); j, i = i, i+1 {
+		xi, yi, xj, yj := r[i][0], r[i][1], r[j][0], r[j][1]
+		if (yi > y) != (yj > y) && x < (xj-xi)*(y-yi)/(yj-yi)+xi {
+			in = !in
+		}
+	}
+	return in
+}
+
+// assemblePolygons groups traced rings into polygons. Tracing keeps the region
+// on the right, so outer boundaries run clockwise and holes (lakes, enclaves)
+// counter-clockwise. Each hole joins the outer ring that contains it; the
+// winding is then flipped to RFC 7946 order (outer CCW, holes CW).
+func assemblePolygons(rings [][][]float64) [][][][]float64 {
+	var outers, holes [][][]float64
+	for _, r := range rings {
+		if ringArea(r) <= 0 {
+			outers = append(outers, r)
+		} else {
+			holes = append(holes, r)
+		}
+	}
+	if len(outers) == 0 { // degenerate: treat everything as outer
+		outers, holes = rings, nil
+	}
+	polys := make([][][][]float64, len(outers))
+	for i, o := range outers {
+		polys[i] = [][][]float64{reverseRing(o)}
+	}
+	for _, h := range holes {
+		best := -1
+		bestArea := math.Inf(1)
+		for i, o := range outers {
+			a := -ringArea(o)
+			if a >= bestArea {
+				continue
+			}
+			// longitudes may be unwrapped past +-180 on either ring
+			for _, shift := range []float64{0, 360, -360} {
+				if pointInRing(h[0][0]+shift, h[0][1], o) {
+					best, bestArea = i, a
+					break
+				}
+			}
+		}
+		if best < 0 {
+			continue // no container found; drop rather than paint the hole
+		}
+		polys[best] = append(polys[best], reverseRing(h))
+	}
+	return polys
+}
+
+func reverseRing(r [][]float64) [][]float64 {
+	out := make([][]float64, len(r))
+	for i := range r {
+		out[i] = r[len(r)-1-i]
+	}
 	return out
 }

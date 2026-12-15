@@ -187,7 +187,7 @@ func WritePack(dir string, w *World) error {
 		for i := range srcs {
 			srcs[i] = w.Planet.Settlements[i].Cell
 		}
-		_, owner := w.Planet.MultiSource(srcs, nil)
+		_, owner := w.Planet.MultiSource(srcs, w.Planet.Land) // land only: seas stay unclaimed
 		for c := 0; c < len(w.Planet.Grid.Cells); c++ {
 			si := owner[c]
 			if si < 0 || si >= len(settleAncestor) {
@@ -241,6 +241,28 @@ func WritePack(dir string, w *World) error {
 		gf.Close()
 	}
 
+	// land mask, so land that no region claims still renders as land
+	{
+		lab := make([]int, len(w.Planet.Grid.Cells))
+		for c := range lab {
+			lab[c] = -1
+			if w.Planet.Land[c] {
+				lab[c] = 0
+			}
+		}
+		fc := RegionsFromLabels(w.Planet.Grid, lab, func(int) map[string]any { return map[string]any{"level": "land"} })
+		gf, _ := os.Create(filepath.Join(dir, "geometry", "land.geojson"))
+		json.NewEncoder(gf).Encode(fc)
+		gf.Close()
+	}
+
+	// terrain: per-cell physical geography for client-side rendering
+	{
+		tf, _ := os.Create(filepath.Join(dir, "terrain.json"))
+		json.NewEncoder(tf).Encode(BuildTerrain(w.Planet))
+		tf.Close()
+	}
+
 	// history frames
 	for y := 0; y <= s.LanguageYears; y += 500 {
 		step := s.StepOfYear(y)
@@ -258,7 +280,7 @@ func WritePack(dir string, w *World) error {
 		for i := range srcs {
 			srcs[i] = w.Planet.Settlements[i].Cell
 		}
-		_, owner := w.Planet.MultiSource(srcs, nil)
+		_, owner := w.Planet.MultiSource(srcs, w.Planet.Land) // land only: seas stay unclaimed
 		cellLang := make([]int, len(w.Planet.Grid.Cells))
 		for i := range cellLang {
 			cellLang[i] = -1

@@ -10,6 +10,6 @@
     "esModuleInterop": true,
     "skipLibCheck": true
   },
-  "include": ["main.ts"],
+  "include": ["main.ts", "terrain-worker.ts"],
   "exclude": ["node_modules"]
 }

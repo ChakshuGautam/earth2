@@ -1,4 +1,5 @@
 //go:build js && wasm
+
 package main
 
 import (
@@ -76,7 +77,7 @@ func generate(this js.Value, args []js.Value) any {
 	for i := range srcs {
 		srcs[i] = p.Settlements[i].Cell
 	}
-	_, owner := p.MultiSource(srcs, nil)
+	_, owner := p.MultiSource(srcs, p.Land) // land only: seas stay unclaimed
 	settleCountry := make([]int, len(sim.Communities))
 	for i := range sim.Communities {
 		// find country of settlement i
@@ -151,15 +152,28 @@ func generate(this js.Value, args []js.Value) any {
 		return map[string]any{}
 	})
 
+	landLabels := make([]int, len(p.Grid.Cells))
+	for c := range landLabels {
+		landLabels[c] = -1
+		if p.Land[c] {
+			landLabels[c] = 0
+		}
+	}
+	landFC := core.RegionsFromLabels(p.Grid, landLabels, func(int) map[string]any { return map[string]any{"level": "land"} })
+	landJSON, _ := json.Marshal(landFC)
+
+	terrainJSON, _ := json.Marshal(core.BuildTerrain(p))
 	countryJSON, _ := json.Marshal(countryFC)
 	langJSON, _ := json.Marshal(langFC)
 
 	return map[string]any{
-		"cells":        len(p.Grid.Cells),
-		"settlements":  len(p.Settlements),
-		"languages":    len(sim.Languages),
-		"living":       len(sim.LivingLanguages()),
-		"countryGeoJSON": string(countryJSON),
+		"cells":           len(p.Grid.Cells),
+		"settlements":     len(p.Settlements),
+		"languages":       len(sim.Languages),
+		"living":          len(sim.LivingLanguages()),
+		"countryGeoJSON":  string(countryJSON),
+		"landGeoJSON":     string(landJSON),
+		"terrainJSON":     string(terrainJSON),
 		"languageGeoJSON": string(langJSON),
 	}
 }

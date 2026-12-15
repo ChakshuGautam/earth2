@@ -223,3 +223,36 @@ func TestPolarRingClosesViaEnclosedPole(t *testing.T) {
 		}
 	}
 }
+
+// TestRegionWithHole checks an enclosed gap becomes a hole of the surrounding
+// polygon (not a separately filled polygon) with RFC 7946 winding.
+func TestRegionWithHole(t *testing.T) {
+	g, err := BuildGrid(16)
+	if err != nil {
+		t.Fatal(err)
+	}
+	labels := make([]int, len(g.Cells))
+	for i, c := range g.Cells {
+		labels[i] = -1
+		outer := math.Abs(c.Lat) < 40 && math.Abs(c.Lon) < 60
+		inner := math.Abs(c.Lat) < 15 && math.Abs(c.Lon) < 20
+		if outer && !inner {
+			labels[i] = 0
+		}
+	}
+	fc := RegionsFromLabels(g, labels, nil)
+	if len(fc.Features) != 1 {
+		t.Fatalf("features=%d", len(fc.Features))
+	}
+	geom := fc.Features[0].Geometry
+	if geom["type"] != "Polygon" {
+		t.Fatalf("type=%v, want Polygon with a hole", geom["type"])
+	}
+	rings := geom["coordinates"].([][][]float64)
+	if len(rings) != 2 {
+		t.Fatalf("rings=%d, want 2", len(rings))
+	}
+	if ringArea(rings[0]) <= 0 || ringArea(rings[1]) >= 0 {
+		t.Fatalf("winding: outer %.1f hole %.1f", ringArea(rings[0]), ringArea(rings[1]))
+	}
+}
