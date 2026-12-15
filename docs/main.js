@@ -8,6 +8,9 @@ const map = new maplibregl.Map({
 let countryData = null;
 let languageData = null;
 let climateData = null;
+let wordsByLang = {};
+let changesByLang = {};
+let currentRootIdx = 0;
 function colorFor(prop) {
     let h = 0;
     for (let i = 0; i < prop.length; i++)
@@ -17,28 +20,74 @@ function colorFor(prop) {
 function climateColor(lat) {
     const a = Math.abs(lat);
     if (a < 15)
-        return '#2e8b57'; // tropical
+        return '#2e8b57';
     if (a < 35)
-        return '#9acd32'; // subtropical
+        return '#9acd32';
     if (a < 55)
-        return '#deb887'; // temperate
+        return '#deb887';
     if (a < 70)
-        return '#a9a9a9'; // boreal
-    return '#f0f8ff'; // polar
+        return '#a9a9a9';
+    return '#f0f8ff';
 }
 function addClimate(data) {
     const out = JSON.parse(JSON.stringify(data));
-    out.features.forEach(f => {
-        // compute centroid latitude
+    out.features.forEach((f) => {
         let lat = 0, n = 0;
         const g = f.geometry;
         const coords = g.type === 'Polygon' ? g.coordinates[0] : (g.coordinates[0] || [])[0] || [];
-        coords.forEach(c => { lat += c[1]; n++; });
+        coords.forEach((c) => { lat += c[1]; n++; });
         const clat = n ? lat / n : 0;
         f.properties = f.properties || {};
         f.properties._color = climateColor(clat);
     });
     return out;
+}
+function colourLanguagesByRoot(rootIdx) {
+    if (!languageData)
+        return;
+    languageData.features.forEach((f) => {
+        const lang = f.properties && f.properties.language;
+        const wr = lang ? wordsByLang[lang] : null;
+        let label = lang || '';
+        if (wr && wr.words && wr.words[rootIdx]) {
+            label = wr.words[rootIdx];
+        }
+        f.properties = f.properties || {};
+        f.properties._color = colorFor(String(label));
+        f.properties._root = label;
+    });
+    if (map.getSource('languages'))
+        map.getSource('languages').setData(languageData);
+}
+function showPrediction(lang) {
+    const box = document.getElementById('pred');
+    if (!box)
+        return;
+    const wr = wordsByLang[lang];
+    if (!wr) {
+        box.textContent = 'No word data for ' + lang;
+        return;
+    }
+    const changes = changesByLang[lang] || [];
+    let html = '<b>' + lang + '</b><br/>';
+    html += 'Sound changes: ' + (changes.length ? changes.slice(0, 6).join(', ') : 'none') + '<br/>';
+    html += '<table style="font-size:11px">';
+    for (let i = 0; i < Math.min(8, wr.concepts.length); i++) {
+        html += '<tr><td>' + wr.concepts[i] + '</td><td>' + (wr.ancestor[i] || '') + '</td><td>→</td><td>' + (wr.words[i] || '') + '</td></tr>';
+    }
+    html += '</table>';
+    box.innerHTML = html;
+}
+function showCard(props) {
+    const card = document.getElementById('card');
+    if (!card)
+        return;
+    card.style.display = 'block';
+    const keys = Object.keys(props).filter((k) => !k.startsWith('_'));
+    card.innerHTML = '<b>' + (props.name || props.id || props.language || 'Region') + '</b><br/>' +
+        keys.map((k) => k + ': ' + props[k]).join('<br/>');
+    if (props.language)
+        showPrediction(props.language);
 }
 map.on('load', async () => {
     try {
@@ -54,20 +103,61 @@ map.on('load', async () => {
         console.warn(e);
     }
     if (countryData) {
-        countryData.features.forEach(f => {
+        countryData.features.forEach((f) => {
             const id = (f.properties && (f.properties.id || f.properties.name)) || Math.random();
             f.properties = f.properties || {};
             f.properties._color = colorFor(String(id));
         });
     }
     if (languageData) {
-        languageData.features.forEach(f => {
+        languageData.features.forEach((f) => {
             const id = (f.properties && f.properties.language) || Math.random();
             f.properties = f.properties || {};
             f.properties._color = colorFor(String(id));
         });
     }
     climateData = countryData ? addClimate(countryData) : null;
+    // load words.jsonl
+    try {
+        const txt = await (await fetch(PACK + '/words.jsonl')).text();
+        txt.split('\n').filter(Boolean).forEach((line) => {
+            const o = JSON.parse(line);
+            wordsByLang[o.language] = o;
+        });
+    }
+    catch (e) {
+        console.warn(e);
+    }
+    // load changes.jsonl (collect rule ids per language)
+    try {
+        const txt = await (await fetch(PACK + '/changes.jsonl')).text();
+        txt.split('\n').filter(Boolean).forEach((line) => {
+            const o = JSON.parse(line);
+            const lang = o.language;
+            if (!lang)
+                return;
+            if (!changesByLang[lang])
+                changesByLang[lang] = [];
+            if (o.type === 'change' && o.rule && changesByLang[lang].indexOf(o.rule) < 0) {
+                changesByLang[lang].push(o.rule);
+            }
+        });
+    }
+    catch (e) {
+        console.warn(e);
+    }
+    // populate root select
+    const rootSelect = document.getElementById('rootSelect');
+    if (rootSelect) {
+        const firstLang = Object.keys(wordsByLang)[0];
+        const concepts = firstLang ? wordsByLang[firstLang].concepts : [];
+        concepts.forEach((c, i) => {
+            const opt = document.createElement('option');
+            opt.value = String(i);
+            opt.textContent = c;
+            rootSelect.appendChild(opt);
+        });
+    }
     map.addSource('countries', { type: 'geojson', data: countryData });
     map.addLayer({ id: 'countries', type: 'fill', source: 'countries',
         paint: { 'fill-color': ['coalesce', ['get', '_color'], '#cccccc'], 'fill-opacity': 0.6, 'fill-outline-color': '#333' } });
@@ -91,17 +181,16 @@ map.on('load', async () => {
 });
 function showCard(props) {
     const card = document.getElementById('card');
+    if (!card)
+        return;
     card.style.display = 'block';
-    const keys = Object.keys(props).filter(k => !k.startsWith('_'));
+    const keys = Object.keys(props).filter((k) => !k.startsWith('_'));
     card.innerHTML = '<b>' + (props.name || props.id || props.language || 'Region') + '</b><br/>' +
-        keys.map(k => k + ': ' + props[k]).join('<br/>');
+        keys.map((k) => k + ': ' + props[k]).join('<br/>');
+    if (props.language)
+        showPrediction(props.language);
 }
 function setMode(m) {
-    ['countries', 'languages', 'climate'].forEach(l => {
-        if (map.getLayer(l))
-            map.setLayoutProperty(l, 'visibility', l === m || (m === 'country' && l === 'countries') || (m === 'language' && l === 'languages') || (m === 'climate' && l === 'climate') ? 'visible' : 'none');
-    });
-    // simpler:
     if (map.getLayer('countries'))
         map.setLayoutProperty('countries', 'visibility', m === 'country' ? 'visible' : 'none');
     if (map.getLayer('languages'))
@@ -112,13 +201,16 @@ function setMode(m) {
     url.searchParams.set('mode', m);
     history.replaceState(null, '', url);
 }
-document.getElementById('mode').addEventListener('change', (e) => setMode(e.target.value));
-document.getElementById('year').addEventListener('input', async (e) => {
+const modeEl = document.getElementById('mode');
+modeEl.addEventListener('change', (e) => setMode(e.target.value));
+const yearEl = document.getElementById('year');
+const yearVal = document.getElementById('yearVal');
+yearEl.addEventListener('input', async (e) => {
     const y = e.target.value;
-    document.getElementById('yearVal').textContent = y;
+    yearVal.textContent = y;
     try {
         const data = await (await fetch(PACK + '/history/' + y + '.geojson?v=2')).json();
-        data.features.forEach(f => {
+        data.features.forEach((f) => {
             const id = (f.properties && f.properties.language) || Math.random();
             f.properties = f.properties || {};
             f.properties._color = colorFor(String(id));
@@ -131,10 +223,11 @@ document.getElementById('year').addEventListener('input', async (e) => {
     }
 });
 const initMode = new URLSearchParams(location.search).get('mode') || 'country';
-document.getElementById('mode').value = initMode;
-// delay setMode until load
+modeEl.value = initMode;
 map.on('load', () => setMode(initMode));
-document.getElementById('search').addEventListener('input', async (e) => {
+// search
+const searchEl = document.getElementById('search');
+searchEl.addEventListener('input', async (e) => {
     const q = e.target.value.trim().toLowerCase();
     const box = document.getElementById('searchResults');
     box.innerHTML = '';
@@ -151,7 +244,7 @@ document.getElementById('search').addEventListener('input', async (e) => {
             if (matches.length >= 8)
                 break;
         }
-        matches.forEach(o => {
+        matches.forEach((o) => {
             const div = document.createElement('div');
             div.textContent = o.name + ' (' + o.level + ')';
             div.style.cursor = 'pointer';
@@ -163,25 +256,27 @@ document.getElementById('search').addEventListener('input', async (e) => {
         console.warn(err);
     }
 });
-// root-word colouring + prediction box (minimal)
+// root-word colouring
 const rootBox = document.createElement('div');
-rootBox.style.cssText = 'position:absolute;bottom:12px;left:12px;background:rgba(255,255,255,.9);padding:8px;border-radius:8px;max-width:300px;z-index:10;';
-rootBox.innerHTML = '<input id="rootWord" placeholder="root word" style="width:120px"/> <button id="colourRoot">Colour by root</button><div id="pred" style="font-size:12px;margin-top:4px"></div>';
+rootBox.style.cssText = 'position:absolute;bottom:12px;left:12px;background:rgba(255,255,255,.9);padding:8px;border-radius:8px;max-width:320px;z-index:10;';
+rootBox.innerHTML = '<select id="rootSelect" style="width:140px"></select> <button id="colourRoot">Colour by root</button><div id="pred" style="font-size:12px;margin-top:4px"></div>';
 document.body.appendChild(rootBox);
-document.getElementById('colourRoot').addEventListener('click', () => {
-    const w = document.getElementById('rootWord').value.trim();
-    if (!w)
-        return;
-    document.getElementById('pred').textContent = 'Colouring by root "' + w + '" (requires language word data; not yet wired)';
+const colourBtn = document.getElementById('colourRoot');
+colourBtn.addEventListener('click', () => {
+    const sel = document.getElementById('rootSelect');
+    currentRootIdx = parseInt(sel.value || '0');
+    colourLanguagesByRoot(currentRootIdx);
+    setMode('language');
+    document.getElementById('mode').value = 'language';
 });
-// --- WASM Lab integration ---
+// WASM Lab
 let wasmReady = false;
 async function loadWasm() {
     if (wasmReady)
         return true;
     try {
         const GoCtor = globalThis.Go || window.Go;
-    const go = new GoCtor();
+        const go = new GoCtor();
         const res = await WebAssembly.instantiateStreaming(fetch('./earth2.wasm'), go.importObject);
         go.run(res.instance);
         wasmReady = true;
@@ -192,7 +287,8 @@ async function loadWasm() {
         return false;
     }
 }
-document.getElementById('runLab').addEventListener('click', async () => {
+const runLabBtn = document.getElementById('runLab');
+runLabBtn.addEventListener('click', async () => {
     const ok = await loadWasm();
     if (!ok) {
         alert('WASM not available');
@@ -209,15 +305,24 @@ document.getElementById('runLab').addEventListener('click', async () => {
         contact_rate: parseFloat(document.getElementById('labContact').value),
     };
     const seed = document.getElementById('labSeed').value;
-    const result = window.earth2Generate(JSON.stringify(settings), seed);
+    const gen = window.earth2Generate;
+    const result = gen(JSON.stringify(settings), seed);
     if (result.error) {
         alert(result.error);
         return;
     }
     const cdata = JSON.parse(result.countryGeoJSON);
     const ldata = JSON.parse(result.languageGeoJSON);
-    cdata.features.forEach(f => { const id = (f.properties && (f.properties.id || f.properties.name)) || Math.random(); f.properties = f.properties || {}; f.properties._color = colorFor(String(id)); });
-    ldata.features.forEach(f => { const id = (f.properties && f.properties.language) || Math.random(); f.properties = f.properties || {}; f.properties._color = colorFor(String(id)); });
+    cdata.features.forEach((f) => {
+        const id = (f.properties && (f.properties.id || f.properties.name)) || Math.random();
+        f.properties = f.properties || {};
+        f.properties._color = colorFor(String(id));
+    });
+    ldata.features.forEach((f) => {
+        const id = (f.properties && f.properties.language) || Math.random();
+        f.properties = f.properties || {};
+        f.properties._color = colorFor(String(id));
+    });
     if (map.getSource('countries'))
         map.getSource('countries').setData(cdata);
     if (map.getSource('languages'))

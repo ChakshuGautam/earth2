@@ -1,42 +1,77 @@
 // @ts-nocheck
 declare const Go: any;
-declare function WebAssembly (x:any): any;
+declare const maplibregl: any;
+
+interface GeoFeature {
+  type: string;
+  properties: any;
+  geometry: any;
+}
+
+interface GeoCollection {
+  type: string;
+  features: GeoFeature[];
+}
+
+interface Place {
+  id: string;
+  name: string;
+  level: string;
+  parent: string;
+  language: string;
+  centre: [number, number];
+  population: number;
+  urban?: boolean;
+  rural?: boolean;
+  founded: number;
+  capital?: boolean;
+}
+
+interface WordRecord {
+  language: string;
+  concepts: string[];
+  ancestor: string[];
+  words: string[];
+}
+
 const PACK = './world';
 
-const map = new maplibregl.Map({
+const map: any = new maplibregl.Map({
   container: 'map',
   style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#a0c8f0' } }] },
   center: [0, 20],
   zoom: 1.5
 });
 
-let countryData = null;
-let languageData = null;
-let climateData = null;
+let countryData: GeoCollection | null = null;
+let languageData: GeoCollection | null = null;
+let climateData: GeoCollection | null = null;
+let wordsByLang: Record<string, WordRecord> = {};
+let changesByLang: Record<string, string[]> = {};
+let currentRootIdx = 0;
 
-function colorFor(prop) {
+function colorFor(prop: string): string {
   let h = 0;
   for (let i = 0; i < prop.length; i++) h = (h * 31 + prop.charCodeAt(i)) >>> 0;
   return `hsl(${h % 360}, 60%, 55%)`;
 }
 
-function climateColor(lat) {
+function climateColor(lat: number): string {
   const a = Math.abs(lat);
-  if (a < 15) return '#2e8b57'; // tropical
-  if (a < 35) return '#9acd32'; // subtropical
-  if (a < 55) return '#deb887'; // temperate
-  if (a < 70) return '#a9a9a9'; // boreal
-  return '#f0f8ff'; // polar
+  if (a < 15) return '#2e8b57';
+  if (a < 35) return '#9acd32';
+  if (a < 55) return '#deb887';
+  if (a < 70) return '#a9a9a9';
+  return '#f0f8ff';
 }
 
-function addClimate(data) {
+function addClimate(data: GeoCollection): GeoCollection {
   const out = JSON.parse(JSON.stringify(data));
-  out.features.forEach(f => {
-    // compute centroid latitude
+  out.features.forEach((f: GeoFeature) => {
     let lat = 0, n = 0;
     const g = f.geometry;
     const coords = g.type === 'Polygon' ? g.coordinates[0] : (g.coordinates[0] || [])[0] || [];
-    coords.forEach(c => { lat += c[1]; n++; });
+    coords.forEach((c: number[]) => { lat += c[1]; n++; });
     const clat = n ? lat / n : 0;
     f.properties = f.properties || {};
     f.properties._color = climateColor(clat);
@@ -44,24 +79,101 @@ function addClimate(data) {
   return out;
 }
 
+function colourLanguagesByRoot(rootIdx: number) {
+  if (!languageData) return;
+  languageData.features.forEach((f: GeoFeature) => {
+    const lang = f.properties && f.properties.language;
+    const wr = lang ? wordsByLang[lang] : null;
+    let label = lang || '';
+    if (wr && wr.words && wr.words[rootIdx]) {
+      label = wr.words[rootIdx];
+    }
+    f.properties = f.properties || {};
+    f.properties._color = colorFor(String(label));
+    f.properties._root = label;
+  });
+  if (map.getSource('languages')) map.getSource('languages').setData(languageData);
+}
+
+function showPrediction(lang: string) {
+  const box = document.getElementById('pred');
+  if (!box) return;
+  const wr = wordsByLang[lang];
+  if (!wr) { box.textContent = 'No word data for ' + lang; return; }
+  const changes = changesByLang[lang] || [];
+  let html = '<b>' + lang + '</b><br/>';
+  html += 'Sound changes: ' + (changes.length ? changes.slice(0, 6).join(', ') : 'none') + '<br/>';
+  html += '<table style="font-size:11px">';
+  for (let i = 0; i < Math.min(8, wr.concepts.length); i++) {
+    html += '<tr><td>' + wr.concepts[i] + '</td><td>' + (wr.ancestor[i] || '') + '</td><td>→</td><td>' + (wr.words[i] || '') + '</td></tr>';
+  }
+  html += '</table>';
+  box.innerHTML = html;
+}
+
+function showCard(props: any) {
+  const card = document.getElementById('card');
+  if (!card) return;
+  card.style.display = 'block';
+  const keys = Object.keys(props).filter((k: string) => !k.startsWith('_'));
+  card.innerHTML = '<b>' + (props.name || props.id || props.language || 'Region') + '</b><br/>' +
+    keys.map((k: string) => k + ': ' + props[k]).join('<br/>');
+  if (props.language) showPrediction(props.language);
+}
+
 map.on('load', async () => {
-  try { countryData = await (await fetch(PACK + '/geometry/country.geojson')).json(); } catch (e) { console.warn(e); }
-  try { languageData = await (await fetch(PACK + '/history/0.geojson')).json(); } catch (e) { console.warn(e); }
+  try { countryData = await (await fetch(PACK + '/geometry/country.geojson?v=2')).json(); } catch (e) { console.warn(e); }
+  try { languageData = await (await fetch(PACK + '/history/0.geojson?v=2')).json(); } catch (e) { console.warn(e); }
   if (countryData) {
-    countryData.features.forEach(f => {
+    countryData.features.forEach((f: GeoFeature) => {
       const id = (f.properties && (f.properties.id || f.properties.name)) || Math.random();
       f.properties = f.properties || {};
       f.properties._color = colorFor(String(id));
     });
   }
   if (languageData) {
-    languageData.features.forEach(f => {
+    languageData.features.forEach((f: GeoFeature) => {
       const id = (f.properties && f.properties.language) || Math.random();
       f.properties = f.properties || {};
       f.properties._color = colorFor(String(id));
     });
   }
   climateData = countryData ? addClimate(countryData) : null;
+
+  // load words.jsonl
+  try {
+    const txt = await (await fetch(PACK + '/words.jsonl')).text();
+    txt.split('\n').filter(Boolean).forEach((line: string) => {
+      const o = JSON.parse(line) as WordRecord;
+      wordsByLang[o.language] = o;
+    });
+  } catch (e) { console.warn(e); }
+  // load changes.jsonl (collect rule ids per language)
+  try {
+    const txt = await (await fetch(PACK + '/changes.jsonl')).text();
+    txt.split('\n').filter(Boolean).forEach((line: string) => {
+      const o = JSON.parse(line);
+      const lang = o.language;
+      if (!lang) return;
+      if (!changesByLang[lang]) changesByLang[lang] = [];
+      if (o.type === 'change' && o.rule && changesByLang[lang].indexOf(o.rule) < 0) {
+        changesByLang[lang].push(o.rule);
+      }
+    });
+  } catch (e) { console.warn(e); }
+
+  // populate root select
+  const rootSelect = document.getElementById('rootSelect') as HTMLSelectElement | null;
+  if (rootSelect) {
+    const firstLang = Object.keys(wordsByLang)[0];
+    const concepts = firstLang ? wordsByLang[firstLang].concepts : [];
+    concepts.forEach((c: string, i: number) => {
+      const opt = document.createElement('option');
+      opt.value = String(i);
+      opt.textContent = c;
+      rootSelect.appendChild(opt);
+    });
+  }
 
   map.addSource('countries', { type: 'geojson', data: countryData });
   map.addLayer({ id: 'countries', type: 'fill', source: 'countries',
@@ -80,24 +192,22 @@ map.on('load', async () => {
       layout: { visibility: 'none' } });
   }
 
-  map.on('click', 'countries', (e) => showCard(e.features[0].properties));
-  if (map.getLayer('languages')) map.on('click', 'languages', (e) => showCard(e.features[0].properties));
-  if (map.getLayer('climate')) map.on('click', 'climate', (e) => showCard(e.features[0].properties));
+  map.on('click', 'countries', (e: any) => showCard(e.features[0].properties));
+  if (map.getLayer('languages')) map.on('click', 'languages', (e: any) => showCard(e.features[0].properties));
+  if (map.getLayer('climate')) map.on('click', 'climate', (e: any) => showCard(e.features[0].properties));
 });
 
-function showCard(props) {
+function showCard(props: any) {
   const card = document.getElementById('card');
+  if (!card) return;
   card.style.display = 'block';
-  const keys = Object.keys(props).filter(k => !k.startsWith('_'));
+  const keys = Object.keys(props).filter((k: string) => !k.startsWith('_'));
   card.innerHTML = '<b>' + (props.name || props.id || props.language || 'Region') + '</b><br/>' +
-    keys.map(k => k + ': ' + props[k]).join('<br/>');
+    keys.map((k: string) => k + ': ' + props[k]).join('<br/>');
+  if (props.language) showPrediction(props.language);
 }
 
-function setMode(m) {
-  ['countries', 'languages', 'climate'].forEach(l => {
-    if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', l === m || (m === 'country' && l === 'countries') || (m === 'language' && l === 'languages') || (m === 'climate' && l === 'climate') ? 'visible' : 'none');
-  });
-  // simpler:
+function setMode(m: string) {
   if (map.getLayer('countries')) map.setLayoutProperty('countries', 'visibility', m === 'country' ? 'visible' : 'none');
   if (map.getLayer('languages')) map.setLayoutProperty('languages', 'visibility', m === 'language' ? 'visible' : 'none');
   if (map.getLayer('climate')) map.setLayoutProperty('climate', 'visibility', m === 'climate' ? 'visible' : 'none');
@@ -106,14 +216,17 @@ function setMode(m) {
   history.replaceState(null, '', url);
 }
 
-document.getElementById('mode').addEventListener('change', (e) => setMode(e.target.value));
+const modeEl = document.getElementById('mode') as HTMLSelectElement;
+modeEl.addEventListener('change', (e: Event) => setMode((e.target as HTMLSelectElement).value));
 
-document.getElementById('year').addEventListener('input', async (e) => {
-  const y = e.target.value;
-  document.getElementById('yearVal').textContent = y;
+const yearEl = document.getElementById('year') as HTMLInputElement;
+const yearVal = document.getElementById('yearVal') as HTMLElement;
+yearEl.addEventListener('input', async (e: Event) => {
+  const y = (e.target as HTMLInputElement).value;
+  yearVal.textContent = y;
   try {
-    const data = await (await fetch(PACK + '/history/' + y + '.geojson')).json();
-    data.features.forEach(f => {
+    const data = await (await fetch(PACK + '/history/' + y + '.geojson?v=2')).json() as GeoCollection;
+    data.features.forEach((f: GeoFeature) => {
       const id = (f.properties && f.properties.language) || Math.random();
       f.properties = f.properties || {};
       f.properties._color = colorFor(String(id));
@@ -123,51 +236,56 @@ document.getElementById('year').addEventListener('input', async (e) => {
 });
 
 const initMode = new URLSearchParams(location.search).get('mode') || 'country';
-document.getElementById('mode').value = initMode;
-// delay setMode until load
+modeEl.value = initMode;
 map.on('load', () => setMode(initMode));
 
-document.getElementById('search').addEventListener('input', async (e) => {
-  const q = e.target.value.trim().toLowerCase();
-  const box = document.getElementById('searchResults');
+// search
+const searchEl = document.getElementById('search') as HTMLInputElement;
+searchEl.addEventListener('input', async (e: Event) => {
+  const q = (e.target as HTMLInputElement).value.trim().toLowerCase();
+  const box = document.getElementById('searchResults') as HTMLElement;
   box.innerHTML = '';
   if (q.length < 2) return;
   try {
     const rows = await (await fetch(PACK + '/places.jsonl')).then(r => r.text());
     const lines = rows.split('\n').filter(Boolean);
-    const matches = [];
+    const matches: Place[] = [];
     for (const ln of lines) {
-      const o = JSON.parse(ln);
+      const o = JSON.parse(ln) as Place;
       if (String(o.name || '').toLowerCase().includes(q)) matches.push(o);
       if (matches.length >= 8) break;
     }
-    matches.forEach(o => {
+    matches.forEach((o: Place) => {
       const div = document.createElement('div');
       div.textContent = o.name + ' (' + o.level + ')';
       div.style.cursor = 'pointer';
-      div.onclick = () => { map.flyTo({ center: o.centre, zoom: 6 }); showCard(o); };
+      div.onclick = () => { map.flyTo({ center: o.centre, zoom: 6 }); showCard(o as any); };
       box.appendChild(div);
     });
   } catch (err) { console.warn(err); }
 });
 
-// root-word colouring + prediction box (minimal)
+// root-word colouring
 const rootBox = document.createElement('div');
-rootBox.style.cssText = 'position:absolute;bottom:12px;left:12px;background:rgba(255,255,255,.9);padding:8px;border-radius:8px;max-width:300px;z-index:10;';
-rootBox.innerHTML = '<input id="rootWord" placeholder="root word" style="width:120px"/> <button id="colourRoot">Colour by root</button><div id="pred" style="font-size:12px;margin-top:4px"></div>';
+rootBox.style.cssText = 'position:absolute;bottom:12px;left:12px;background:rgba(255,255,255,.9);padding:8px;border-radius:8px;max-width:320px;z-index:10;';
+rootBox.innerHTML = '<select id="rootSelect" style="width:140px"></select> <button id="colourRoot">Colour by root</button><div id="pred" style="font-size:12px;margin-top:4px"></div>';
 document.body.appendChild(rootBox);
-document.getElementById('colourRoot').addEventListener('click', () => {
-  const w = document.getElementById('rootWord').value.trim();
-  if (!w) return;
-  document.getElementById('pred').textContent = 'Colouring by root "' + w + '" (requires language word data; not yet wired)';
+const colourBtn = document.getElementById('colourRoot') as HTMLButtonElement;
+colourBtn.addEventListener('click', () => {
+  const sel = document.getElementById('rootSelect') as HTMLSelectElement;
+  currentRootIdx = parseInt(sel.value || '0');
+  colourLanguagesByRoot(currentRootIdx);
+  setMode('language');
+  (document.getElementById('mode') as HTMLSelectElement).value = 'language';
 });
 
-// --- WASM Lab integration ---
+// WASM Lab
 let wasmReady = false;
-async function loadWasm() {
+async function loadWasm(): Promise<boolean> {
   if (wasmReady) return true;
   try {
-    const go = new Go();
+    const GoCtor = (globalThis as any).Go || (window as any).Go;
+    const go = new GoCtor();
     const res = await WebAssembly.instantiateStreaming(fetch('./earth2.wasm'), go.importObject);
     go.run(res.instance);
     wasmReady = true;
@@ -177,26 +295,36 @@ async function loadWasm() {
     return false;
   }
 }
-document.getElementById('runLab').addEventListener('click', async () => {
+const runLabBtn = document.getElementById('runLab') as HTMLButtonElement;
+runLabBtn.addEventListener('click', async () => {
   const ok = await loadWasm();
   if (!ok) { alert('WASM not available'); return; }
   const settings = {
-    cells_freq: parseInt(document.getElementById('labCells').value),
-    settlements: parseInt(document.getElementById('labSettle').value),
-    plates: parseInt(document.getElementById('labPlates').value),
-    land_share: parseFloat(document.getElementById('labSea').value),
-    origin_lon: parseFloat(document.getElementById('labOriginLon').value),
-    origin_lat: parseFloat(document.getElementById('labOriginLat').value),
-    change_rate: parseFloat(document.getElementById('labChange').value),
-    contact_rate: parseFloat(document.getElementById('labContact').value),
+    cells_freq: parseInt((document.getElementById('labCells') as HTMLInputElement).value),
+    settlements: parseInt((document.getElementById('labSettle') as HTMLInputElement).value),
+    plates: parseInt((document.getElementById('labPlates') as HTMLInputElement).value),
+    land_share: parseFloat((document.getElementById('labSea') as HTMLInputElement).value),
+    origin_lon: parseFloat((document.getElementById('labOriginLon') as HTMLInputElement).value),
+    origin_lat: parseFloat((document.getElementById('labOriginLat') as HTMLInputElement).value),
+    change_rate: parseFloat((document.getElementById('labChange') as HTMLInputElement).value),
+    contact_rate: parseFloat((document.getElementById('labContact') as HTMLInputElement).value),
   };
-  const seed = document.getElementById('labSeed').value;
-  const result = window.earth2Generate(JSON.stringify(settings), seed);
+  const seed = (document.getElementById('labSeed') as HTMLInputElement).value;
+  const gen = (window as any).earth2Generate;
+  const result = gen(JSON.stringify(settings), seed);
   if (result.error) { alert(result.error); return; }
-  const cdata = JSON.parse(result.countryGeoJSON);
-  const ldata = JSON.parse(result.languageGeoJSON);
-  cdata.features.forEach(f => { const id = (f.properties && (f.properties.id || f.properties.name)) || Math.random(); f.properties = f.properties || {}; f.properties._color = colorFor(String(id)); });
-  ldata.features.forEach(f => { const id = (f.properties && f.properties.language) || Math.random(); f.properties = f.properties || {}; f.properties._color = colorFor(String(id)); });
+  const cdata = JSON.parse(result.countryGeoJSON) as GeoCollection;
+  const ldata = JSON.parse(result.languageGeoJSON) as GeoCollection;
+  cdata.features.forEach((f: GeoFeature) => {
+    const id = (f.properties && (f.properties.id || f.properties.name)) || Math.random();
+    f.properties = f.properties || {};
+    f.properties._color = colorFor(String(id));
+  });
+  ldata.features.forEach((f: GeoFeature) => {
+    const id = (f.properties && f.properties.language) || Math.random();
+    f.properties = f.properties || {};
+    f.properties._color = colorFor(String(id));
+  });
   if (map.getSource('countries')) map.getSource('countries').setData(cdata);
   if (map.getSource('languages')) map.getSource('languages').setData(ldata);
   alert('Lab world generated: ' + result.cells + ' cells, ' + result.living + ' living languages');
