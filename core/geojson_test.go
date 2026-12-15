@@ -2,6 +2,7 @@ package core
 
 import (
 	"encoding/json"
+	"math"
 	"testing"
 )
 
@@ -77,6 +78,37 @@ func validGeometry(t *testing.T, geom map[string]any) {
 	}
 }
 
+// noAntimeridianJumps fails if a ring steps more than 180 degrees in
+// longitude, which renderers draw as a band across the whole map. Steps along
+// a pole edge (both ends at +-90) are allowed.
+func noAntimeridianJumps(t *testing.T, geom map[string]any) {
+	t.Helper()
+	var polys [][][][]float64
+	switch c := geom["coordinates"].(type) {
+	case [][][]float64:
+		polys = [][][][]float64{c}
+	case [][][][]float64:
+		polys = c
+	case []interface{}:
+		return // world rectangle, no jumps
+	default:
+		t.Fatalf("unexpected coordinates type %T", c)
+	}
+	for _, poly := range polys {
+		for _, r := range poly {
+			for i := 1; i < len(r); i++ {
+				a, b := r[i-1], r[i]
+				if math.Abs(a[1]) == 90 && math.Abs(b[1]) == 90 {
+					continue
+				}
+				if math.Abs(b[0]-a[0]) > 180 {
+					t.Fatalf("ring jumps %v -> %v", a, b)
+				}
+			}
+		}
+	}
+}
+
 func TestRegionsFromLabelsValidGeoJSON(t *testing.T) {
 	g, err := BuildGrid(8)
 	if err != nil {
@@ -97,6 +129,21 @@ func TestRegionsFromLabelsValidGeoJSON(t *testing.T) {
 				return 2
 			}
 			return -1
+		},
+		// a patch straddling the antimeridian
+		"antimeridian": func(i int) int {
+			c := g.Cells[i]
+			if c.Lat > -20 && c.Lat < 20 && math.Abs(c.Lon) > 160 {
+				return 3
+			}
+			return -1
+		},
+		// a polar cap: its boundary encircles the pole
+		"polarcap": func(i int) int {
+			if g.Cells[i].Lat > 60 {
+				return 4
+			}
+			return 5
 		},
 		// one region covering everything (world-rectangle path)
 		"single": func(i int) int { return 0 },
@@ -122,6 +169,7 @@ func TestRegionsFromLabelsValidGeoJSON(t *testing.T) {
 			}
 			for _, f := range fc.Features {
 				validGeometry(t, f.Geometry)
+				noAntimeridianJumps(t, f.Geometry)
 			}
 		})
 	}

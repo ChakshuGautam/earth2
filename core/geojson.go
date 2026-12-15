@@ -158,12 +158,7 @@ func RegionsFromLabels(g *Grid, labels []int, prop func(label int) map[string]an
 				}
 			}
 			if len(ring) >= 3 {
-				rr := make([][]float64, len(ring)+1)
-				for i, p := range ring {
-					rr[i] = []float64{p[0], p[1]}
-				}
-				rr[len(ring)] = []float64{ring[0][0], ring[0][1]}
-				rings = append(rings, rr)
+				rings = append(rings, unwrapRing(ring))
 			}
 		}
 		if len(rings) == 0 {
@@ -192,4 +187,46 @@ func RegionsFromLabels(g *Grid, labels []int, prop func(label int) map[string]an
 		})
 	}
 	return fc
+}
+
+// unwrapRing turns a traced ring into a closed GeoJSON ring that renders
+// correctly across the antimeridian. Longitudes are made continuous (each step
+// under 180 degrees), so a ring crossing +-180 runs past it instead of jumping
+// back across the whole map; MapLibre draws longitudes beyond +-180 on the
+// adjacent world copy. A ring that encircles a pole ends 360 degrees from where
+// it started; it is closed along that pole's edge.
+func unwrapRing(ring [][2]float64) [][]float64 {
+	out := make([][]float64, 0, len(ring)+3)
+	prev := ring[0][0]
+	sumLat := 0.0
+	for _, p := range ring {
+		lon := p[0]
+		for lon-prev > 180 {
+			lon -= 360
+		}
+		for lon-prev < -180 {
+			lon += 360
+		}
+		out = append(out, []float64{lon, p[1]})
+		prev = lon
+		sumLat += p[1]
+	}
+	first, last := out[0], out[len(out)-1]
+	// closing step back to the start, unwrapped the same way
+	end := first[0]
+	for end-last[0] > 180 {
+		end -= 360
+	}
+	for end-last[0] < -180 {
+		end += 360
+	}
+	if math.Abs(end-first[0]) > 1e-9 {
+		pole := 90.0
+		if sumLat < 0 {
+			pole = -90
+		}
+		out = append(out, []float64{last[0], pole}, []float64{first[0], pole})
+	}
+	out = append(out, []float64{first[0], first[1]})
+	return out
 }

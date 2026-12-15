@@ -126,8 +126,8 @@ function showCard(props: any) {
 }
 
 async function initMap() {
-  countryData = await (await fetch(PACK + '/geometry/country.geojson?v=3')).json();
-  try { languageData = await (await fetch(PACK + '/history/0.geojson?v=3')).json(); } catch (e) { console.warn(e); }
+  countryData = await (await fetch(PACK + '/geometry/country.geojson?v=4')).json();
+  try { languageData = await (await fetch(PACK + '/history/0.geojson?v=4')).json(); } catch (e) { console.warn(e); }
   if (countryData) {
     countryData.features.forEach((f: GeoFeature) => {
       const id = (f.properties && (f.properties.id || f.properties.name)) || Math.random();
