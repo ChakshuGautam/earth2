@@ -1,3 +1,4 @@
+window.onerror = function(msg, url, line) { const d = document.createElement("div"); d.style.cssText="position:fixed;top:0;left:0;background:red;color:white;padding:8px;z-index:9999;font-size:12px;"; d.textContent = msg + " at " + url + ":" + line; document.body.appendChild(d); };
 declare const Go: any;
 declare const maplibregl: any;
 
