@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Earth-2 Place",
+  "type": "object",
+  "required": ["id", "name", "level", "parent", "language", "centre", "population", "founded"],
+  "properties": {
+    "id": { "type": "string" },
+    "name": { "type": "string" },
+    "level": { "enum": ["country","state","district","ward","place"] },
+    "parent": { "type": "string" },
+    "language": { "type": "string" },
+    "centre": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+    "population": { "type": "integer" },
+    "urban": { "type": "boolean" },
+    "rural": { "type": "boolean" },
+    "founded": { "type": "integer" },
+    "capital": { "type": "boolean" }
+  }
+}
