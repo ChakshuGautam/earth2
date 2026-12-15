@@ -93,7 +93,7 @@ function showCard(props) {
 }
 async function initMap() {
     const _dbg = (msg) => { const d = document.createElement("div"); d.style.cssText = "position:fixed;top:0;right:0;background:rgba(0,0,0,.7);color:#fff;padding:4px;font-size:10px;z-index:9999;"; d.textContent = msg; document.body.appendChild(d); };
-    _dbg("initMap start");
+    _dbg("initMap start PACK=" + PACK);
     try {
         countryData = await (await fetch(PACK + '/geometry/country.geojson?v=2')).json();
         _dbg('country fetched: ' + (countryData && countryData.features ? countryData.features.length : 'null'));
