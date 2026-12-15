@@ -103,6 +103,10 @@ map.on('load', async () => {
     catch (e) {
         console.warn(e);
     }
+    const dbg = document.createElement('div');
+    dbg.style.cssText = 'position:fixed;top:0;right:0;background:rgba(0,0,0,.7);color:#fff;padding:6px;font-size:11px;z-index:9999;';
+    dbg.textContent = 'countries=' + (countryData && countryData.features ? countryData.features.length : 'null') + ' langs=' + (languageData && languageData.features ? languageData.features.length : 'null');
+    document.body.appendChild(dbg);
     if (countryData) {
         countryData.features.forEach((f) => {
             const id = (f.properties && (f.properties.id || f.properties.name)) || Math.random();
