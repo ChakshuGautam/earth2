@@ -42,6 +42,7 @@ const map: any = new maplibregl.Map({
   center: [0, 20],
   zoom: 1.5
 });
+(window as any).__map = map;
 
 let countryData: GeoCollection | null = null;
 let languageData: GeoCollection | null = null;

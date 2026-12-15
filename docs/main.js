@@ -6,6 +6,7 @@ const map = new maplibregl.Map({
     center: [0, 20],
     zoom: 1.5
 });
+window.__map = map;
 let countryData = null;
 let languageData = null;
 let climateData = null;
