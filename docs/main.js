@@ -42,7 +42,7 @@ function addClimate(data) {
 }
 map.on('load', async () => {
     try {
-        countryData = await (await fetch(PACK + '/geometry/country.geojson')).json();
+        countryData = await (await fetch(PACK + '/geometry/country.geojson?v=2')).json();
     }
     catch (e) {
         console.warn(e);
