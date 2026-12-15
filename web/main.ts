@@ -200,7 +200,7 @@ async function initMap() {
   if (map.getLayer('languages')) map.on('click', 'languages', (e: any) => showCard(e.features[0].properties));
   if (map.getLayer('climate')) map.on('click', 'climate', (e: any) => showCard(e.features[0].properties));
 }
-if (map.loaded()) { initMap(); } else { map.on('load', initMap); }
+initMap();
 
 
 function setMode(m: string) {

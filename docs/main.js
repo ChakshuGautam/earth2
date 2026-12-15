@@ -184,12 +184,7 @@ async function initMap() {
     if (map.getLayer('climate'))
         map.on('click', 'climate', (e) => showCard(e.features[0].properties));
 }
-if (map.loaded()) {
-    initMap();
-}
-else {
-    map.on('load', initMap);
-}
+initMap();
 function setMode(m) {
     if (map.getLayer('countries'))
         map.setLayoutProperty('countries', 'visibility', m === 'country' ? 'visible' : 'none');
