@@ -121,7 +121,7 @@ function showCard(props: any) {
   if (props.language) showPrediction(props.language);
 }
 
-map.on('load', async () => {
+async function initMap() {
   try { countryData = await (await fetch(PACK + '/geometry/country.geojson?v=2')).json(); } catch (e) { console.warn(e); }
   try { languageData = await (await fetch(PACK + '/history/0.geojson?v=2')).json(); } catch (e) { console.warn(e); }
   const dbg = document.createElement('div');
@@ -199,7 +199,8 @@ map.on('load', async () => {
   map.on('click', 'countries', (e: any) => showCard(e.features[0].properties));
   if (map.getLayer('languages')) map.on('click', 'languages', (e: any) => showCard(e.features[0].properties));
   if (map.getLayer('climate')) map.on('click', 'climate', (e: any) => showCard(e.features[0].properties));
-});
+}
+if (map.loaded()) { initMap(); } else { map.on('load', initMap); }
 
 
 function setMode(m: string) {
