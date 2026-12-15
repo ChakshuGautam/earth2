@@ -96,9 +96,11 @@ async function initMap() {
     _dbg("initMap start");
     try {
         countryData = await (await fetch(PACK + '/geometry/country.geojson?v=2')).json();
+        _dbg('country fetched: ' + (countryData && countryData.features ? countryData.features.length : 'null'));
     }
     catch (e) {
-        console.warn(e);
+        _dbg('FETCH FAILED: ' + (e && e.message ? e.message : e));
+        throw e;
     }
     try {
         languageData = await (await fetch(PACK + '/history/0.geojson?v=2')).json();
