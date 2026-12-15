@@ -7,6 +7,9 @@ const map = new maplibregl.Map({
     zoom: 1.5
 });
 window.__map = map;
+// Sources/layers may only be added once the style has loaded; data fetches
+// that come back from cache can beat it ("Style is not done loading").
+const mapLoaded = new Promise(resolve => map.once('load', () => resolve()));
 let countryData = null;
 let languageData = null;
 let climateData = null;
@@ -92,25 +95,13 @@ function showCard(props) {
         showPrediction(props.language);
 }
 async function initMap() {
-    const _dbg = (msg) => { const d = document.createElement("div"); d.style.cssText = "position:fixed;top:0;right:0;background:rgba(0,0,0,.7);color:#fff;padding:4px;font-size:10px;z-index:9999;"; d.textContent = msg; document.body.appendChild(d); };
-    _dbg("initMap start PACK=" + PACK);
+    countryData = await (await fetch(PACK + '/geometry/country.geojson?v=3')).json();
     try {
-        countryData = await (await fetch(PACK + '/geometry/country.geojson?v=2')).json();
-    }
-    catch (e) {
-        _dbg('FETCH FAILED: ' + (e && e.message ? e.message : e));
-        throw e;
-    }
-    try {
-        languageData = await (await fetch(PACK + '/history/0.geojson?v=2')).json();
+        languageData = await (await fetch(PACK + '/history/0.geojson?v=3')).json();
     }
     catch (e) {
         console.warn(e);
     }
-    const dbg = document.createElement('div');
-    dbg.style.cssText = 'position:fixed;top:0;right:0;background:rgba(0,0,0,.7);color:#fff;padding:6px;font-size:11px;z-index:9999;';
-    dbg.textContent = 'countries=' + (countryData && countryData.features ? countryData.features.length : 'null') + ' langs=' + (languageData && languageData.features ? languageData.features.length : 'null');
-    document.body.appendChild(dbg);
     if (countryData) {
         countryData.features.forEach((f) => {
             const id = (f.properties && (f.properties.id || f.properties.name)) || Math.random();
@@ -167,6 +158,7 @@ async function initMap() {
             rootSelect.appendChild(opt);
         });
     }
+    await mapLoaded;
     map.addSource('countries', { type: 'geojson', data: countryData });
     map.addLayer({ id: 'countries', type: 'fill', source: 'countries',
         paint: { 'fill-color': ['coalesce', ['get', '_color'], '#cccccc'], 'fill-opacity': 0.85, 'fill-outline-color': '#333' } });
@@ -188,7 +180,7 @@ async function initMap() {
     if (map.getLayer('climate'))
         map.on('click', 'climate', (e) => showCard(e.features[0].properties));
 }
-initMap().then(() => { console.log('INITMAP_DONE', countryData && countryData.features && countryData.features.length); }).catch(e => { console.error('INITMAP_FAIL', e); const d = document.createElement('div'); d.style.cssText = 'position:fixed;top:0;right:0;background:red;color:#fff;padding:6px;font-size:11px;z-index:9999;'; d.textContent = 'initMap ERROR: ' + e.message; document.body.appendChild(d); });
+initMap().then(() => setMode(initMode)).catch(e => { console.error('INITMAP_FAIL', e); const d = document.createElement('div'); d.style.cssText = 'position:fixed;top:0;right:0;background:red;color:#fff;padding:6px;font-size:11px;z-index:9999;'; d.textContent = 'initMap ERROR: ' + e.message; document.body.appendChild(d); });
 function setMode(m) {
     if (map.getLayer('countries'))
         map.setLayoutProperty('countries', 'visibility', m === 'country' ? 'visible' : 'none');
@@ -223,7 +215,6 @@ yearEl.addEventListener('input', async (e) => {
 });
 const initMode = new URLSearchParams(location.search).get('mode') || 'country';
 modeEl.value = initMode;
-map.on('load', () => setMode(initMode));
 // search
 const searchEl = document.getElementById('search');
 searchEl.addEventListener('input', async (e) => {
