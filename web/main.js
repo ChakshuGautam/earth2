@@ -95,9 +95,9 @@ function showCard(props) {
         showPrediction(props.language);
 }
 async function initMap() {
-    countryData = await (await fetch(PACK + '/geometry/country.geojson?v=4')).json();
+    countryData = await (await fetch(PACK + '/geometry/country.geojson?v=5')).json();
     try {
-        languageData = await (await fetch(PACK + '/history/0.geojson?v=4')).json();
+        languageData = await (await fetch(PACK + '/history/0.geojson?v=5')).json();
     }
     catch (e) {
         console.warn(e);

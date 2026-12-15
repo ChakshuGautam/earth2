@@ -145,6 +145,13 @@ func TestRegionsFromLabelsValidGeoJSON(t *testing.T) {
 			}
 			return 5
 		},
+		// everything except a polar cap: must close via the other pole
+		"notnorthcap": func(i int) int {
+			if g.Cells[i].Lat > 60 {
+				return -1
+			}
+			return 6
+		},
 		// one region covering everything (world-rectangle path)
 		"single": func(i int) int { return 0 },
 		// several regions with real boundaries (ring-tracing path)
@@ -172,5 +179,47 @@ func TestRegionsFromLabelsValidGeoJSON(t *testing.T) {
 				noAntimeridianJumps(t, f.Geometry)
 			}
 		})
+	}
+}
+
+// TestPolarRingClosesViaEnclosedPole checks a ring that encircles a pole is
+// closed via the pole the region actually contains.
+func TestPolarRingClosesViaEnclosedPole(t *testing.T) {
+	g, err := BuildGrid(8)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name string
+		in   func(lat float64) bool
+		pole float64
+	}{
+		{"northcap", func(l float64) bool { return l > 60 }, 90},
+		{"southcap", func(l float64) bool { return l < -60 }, -90},
+		{"notnorthcap", func(l float64) bool { return l <= 60 }, -90},
+		{"notsouthcap", func(l float64) bool { return l >= -60 }, 90},
+	}
+	for _, c := range cases {
+		labels := make([]int, len(g.Cells))
+		for i, cell := range g.Cells {
+			labels[i] = -1
+			if c.in(cell.Lat) {
+				labels[i] = 0
+			}
+		}
+		fc := RegionsFromLabels(g, labels, nil)
+		if len(fc.Features) != 1 {
+			t.Fatalf("%s: %d features", c.name, len(fc.Features))
+		}
+		ring := fc.Features[0].Geometry["coordinates"].([][][]float64)[0]
+		got := 0.0
+		for _, p := range ring {
+			if math.Abs(p[1]) == 90 {
+				got = p[1]
+			}
+		}
+		if got != c.pole {
+			t.Errorf("%s: closed via %v, want %v", c.name, got, c.pole)
+		}
 	}
 }

@@ -198,7 +198,6 @@ func RegionsFromLabels(g *Grid, labels []int, prop func(label int) map[string]an
 func unwrapRing(ring [][2]float64) [][]float64 {
 	out := make([][]float64, 0, len(ring)+3)
 	prev := ring[0][0]
-	sumLat := 0.0
 	for _, p := range ring {
 		lon := p[0]
 		for lon-prev > 180 {
@@ -209,7 +208,6 @@ func unwrapRing(ring [][2]float64) [][]float64 {
 		}
 		out = append(out, []float64{lon, p[1]})
 		prev = lon
-		sumLat += p[1]
 	}
 	first, last := out[0], out[len(out)-1]
 	// closing step back to the start, unwrapped the same way
@@ -221,11 +219,15 @@ func unwrapRing(ring [][2]float64) [][]float64 {
 		end += 360
 	}
 	if math.Abs(end-first[0]) > 1e-9 {
+		// Tracing keeps the region on the right of the ring: a westward lap
+		// encloses the north pole, an eastward lap the south pole.
 		pole := 90.0
-		if sumLat < 0 {
+		if end > first[0] {
 			pole = -90
 		}
-		out = append(out, []float64{last[0], pole}, []float64{first[0], pole})
+		// finish the lap (to the start shifted by 360), then run along the
+		// pole edge back to the start's longitude
+		out = append(out, []float64{end, first[1]}, []float64{end, pole}, []float64{first[0], pole})
 	}
 	out = append(out, []float64{first[0], first[1]})
 	return out
