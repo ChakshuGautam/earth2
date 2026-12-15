@@ -48,7 +48,7 @@ map.on('load', async () => {
         console.warn(e);
     }
     try {
-        languageData = await (await fetch(PACK + '/history/0.geojson')).json();
+        languageData = await (await fetch(PACK + '/history/0.geojson?v=2')).json();
     }
     catch (e) {
         console.warn(e);
@@ -117,7 +117,7 @@ document.getElementById('year').addEventListener('input', async (e) => {
     const y = e.target.value;
     document.getElementById('yearVal').textContent = y;
     try {
-        const data = await (await fetch(PACK + '/history/' + y + '.geojson')).json();
+        const data = await (await fetch(PACK + '/history/' + y + '.geojson?v=2')).json();
         data.features.forEach(f => {
             const id = (f.properties && f.properties.language) || Math.random();
             f.properties = f.properties || {};
