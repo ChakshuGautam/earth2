@@ -2,7 +2,18 @@ package core
 
 import (
 	"math"
+	"sort"
 )
+
+// sortedKeys returns m's keys in ascending order so output is deterministic.
+func sortedKeys[V any](m map[int]V) []int {
+	ks := make([]int, 0, len(m))
+	for k := range m {
+		ks = append(ks, k)
+	}
+	sort.Ints(ks)
+	return ks
+}
 
 type Feature struct {
 	Type       string         `json:"type"`
@@ -94,7 +105,7 @@ func RegionsFromLabels(g *Grid, labels []int, prop func(label int) map[string]an
 			present[lab] = true
 		}
 	}
-	for lab := range present {
+	for _, lab := range sortedKeys(present) {
 		if _, ok := byLabel[lab]; ok {
 			continue
 		}
@@ -113,7 +124,8 @@ func RegionsFromLabels(g *Grid, labels []int, prop func(label int) map[string]an
 		})
 	}
 
-	for lab, edges := range byLabel {
+	for _, lab := range sortedKeys(byLabel) {
+		edges := byLabel[lab]
 		startMap := map[qpt][]int{}
 		for idx, ed := range edges {
 			startMap[ed.sk] = append(startMap[ed.sk], idx)
@@ -159,7 +171,7 @@ func RegionsFromLabels(g *Grid, labels []int, prop func(label int) map[string]an
 		}
 		var geom map[string]any
 		if len(rings) == 1 {
-			geom = map[string]any{"type": "Polygon", "coordinates": rings[0]}
+			geom = map[string]any{"type": "Polygon", "coordinates": [][][]float64{rings[0]}}
 		} else {
 			mp := make([][][][]float64, len(rings))
 			for i, r := range rings {
