@@ -1,4 +1,3 @@
-console.log("MAINJS_LOADED");
 const PACK = './world';
 const map = new maplibregl.Map({
     container: 'map',
