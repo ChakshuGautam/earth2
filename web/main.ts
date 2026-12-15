@@ -319,3 +319,5 @@ runLabBtn.addEventListener('click', async () => {
   if (map.getSource('languages')) map.getSource('languages').setData(ldata);
   alert('Lab world generated: ' + result.cells + ' cells, ' + result.living + ' living languages');
 });
+
+(window as any).__map = map;
