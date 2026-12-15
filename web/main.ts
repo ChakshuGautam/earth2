@@ -38,7 +38,9 @@ const PACK = './world';
 
 const map: any = new maplibregl.Map({
   container: 'map',
-  style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#a0c8f0' } }] },
+  // Globe projection: polar regions and the antimeridian render as on a real
+  // sphere instead of being stretched/clipped by Web Mercator.
+  style: { version: 8, projection: { type: 'globe' }, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#a0c8f0' } }] },
   center: [0, 20],
   zoom: 1.5
 });
