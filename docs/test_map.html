@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.0.0/dist/maplibre-gl.css" />
+  <script src="https://unpkg.com/maplibre-gl@5.0.0/dist/maplibre-gl.js"></script>
+  <style>body{margin:0}#map{position:absolute;inset:0}</style>
+</head>
+<body>
+  <div id="map"></div>
+  <script>
+    const map = new maplibregl.Map({
+      container: 'map',
+      style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#ff0000' } }] },
+      center: [0, 20],
+      zoom: 1.5
+    });
+    map.on('load', () => { console.log('MAP LOADED'); });
+    console.log('MAP CREATED');
+  </script>
+</body>
+</html>
