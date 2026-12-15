@@ -127,7 +127,6 @@ async function initMap() {
   _dbg("initMap start PACK=" + PACK);
   try {
     countryData = await (await fetch(PACK + '/geometry/country.geojson?v=2')).json();
-    _dbg('country fetched: ' + (countryData && countryData.features ? countryData.features.length : 'null'));
   } catch (e) {
     _dbg('FETCH FAILED: ' + (e && e.message ? e.message : e));
     throw e;
@@ -190,18 +189,18 @@ async function initMap() {
 
   map.addSource('countries', { type: 'geojson', data: countryData });
   map.addLayer({ id: 'countries', type: 'fill', source: 'countries',
-    paint: { 'fill-color': ['coalesce', ['get', '_color'], '#cccccc'], 'fill-opacity': 0.6, 'fill-outline-color': '#333' } });
+    paint: { 'fill-color': ['coalesce', ['get', '_color'], '#cccccc'], 'fill-opacity': 0.85, 'fill-outline-color': '#333' } });
 
   if (languageData) {
     map.addSource('languages', { type: 'geojson', data: languageData });
     map.addLayer({ id: 'languages', type: 'fill', source: 'languages',
-      paint: { 'fill-color': ['coalesce', ['get', '_color'], '#cccccc'], 'fill-opacity': 0.6, 'fill-outline-color': '#333' },
+      paint: { 'fill-color': ['coalesce', ['get', '_color'], '#cccccc'], 'fill-opacity': 0.85, 'fill-outline-color': '#333' },
       layout: { visibility: 'none' } });
   }
   if (climateData) {
     map.addSource('climate', { type: 'geojson', data: climateData });
     map.addLayer({ id: 'climate', type: 'fill', source: 'climate',
-      paint: { 'fill-color': ['coalesce', ['get', '_color'], '#cccccc'], 'fill-opacity': 0.6, 'fill-outline-color': '#333' },
+      paint: { 'fill-color': ['coalesce', ['get', '_color'], '#cccccc'], 'fill-opacity': 0.85, 'fill-outline-color': '#333' },
       layout: { visibility: 'none' } });
   }
 
