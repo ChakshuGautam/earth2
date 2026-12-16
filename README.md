@@ -2,6 +2,10 @@
 
 An invented planet with its own countries, languages and names. Earth-2 is a place to learn how land shapes language: change the planet, and watch one ancestor language split into families. It is also a public API and a private PII-replacement engine.
 
+## Contributing
+
+Read the [manifesto](MANIFESTO.md) for what Earth-2 stands for, then [CONTRIBUTING.md](CONTRIBUTING.md) for how to set up, test and send a change.
+
 ## Layout
 
 - `core/` — Go world generator: grid, planet, languages, world, pack, checks.
