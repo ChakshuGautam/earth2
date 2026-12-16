@@ -2,53 +2,126 @@ openapi: 3.0.3
 info:
   title: Earth-2 API
   version: 1.0.0
+  description: |
+    Free, open API for Earth-2, a fictional generated world. No key, no sign-up,
+    CORS open to every origin. All names and places are invented.
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+servers:
+  - url: https://earth2.preview.egov.theflywheel.in
+    description: Live API
 paths:
   /v1/worlds:
     get:
-      summary: List worlds
+      summary: List worlds (with manifest)
       responses:
-        '200':
-          description: OK
+        '200': { description: OK }
+  /v1/worlds/{version}/manifest:
+    get:
+      summary: World manifest
+      parameters:
+        - { in: path, name: version, required: true, schema: { type: string, example: 1.0.0 } }
+      responses:
+        '200': { description: OK }
+  /v1/worlds/{version}/countries:
+    get:
+      summary: List countries
+      parameters:
+        - { in: path, name: version, required: true, schema: { type: string, example: 1.0.0 } }
+      responses:
+        '200': { description: OK }
   /v1/worlds/{version}/places:
     get:
       summary: List places
       parameters:
+        - { in: path, name: version, required: true, schema: { type: string, example: 1.0.0 } }
         - in: query
           name: level
-          schema: { type: string }
+          schema: { type: string, enum: [country, state, district, ward, place] }
         - in: query
           name: parent
           schema: { type: string }
       responses:
         '200': { description: OK }
+  /v1/worlds/{version}/places/{id}:
+    get:
+      summary: One place
+      parameters:
+        - { in: path, name: version, required: true, schema: { type: string, example: 1.0.0 } }
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { description: Not found }
   /v1/worlds/{version}/languages:
     get:
       summary: List languages
+      parameters:
+        - { in: path, name: version, required: true, schema: { type: string, example: 1.0.0 } }
       responses:
         '200': { description: OK }
+  /v1/worlds/{version}/languages/{id}:
+    get:
+      summary: One language
+      parameters:
+        - { in: path, name: version, required: true, schema: { type: string, example: 1.0.0 } }
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { description: Not found }
+  /v1/worlds/{version}/languages/{id}/words:
+    get:
+      summary: Vocabulary of a language
+      parameters:
+        - { in: path, name: version, required: true, schema: { type: string, example: 1.0.0 } }
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { description: Not found }
+  /v1/worlds/{version}/geometry/{level}:
+    get:
+      summary: Boundaries as GeoJSON
+      parameters:
+        - { in: path, name: version, required: true, schema: { type: string, example: 1.0.0 } }
+        - in: path
+          name: level
+          required: true
+          schema: { type: string, enum: [country, state, district, ward, place] }
+      responses:
+        '200': { description: GeoJSON FeatureCollection }
+        '404': { description: Not found }
   /v1/worlds/{version}/history/{year}:
     get:
-      summary: Language areas for a year
+      summary: Language areas for a year (0 to 8000, step 500)
+      parameters:
+        - { in: path, name: version, required: true, schema: { type: string, example: 1.0.0 } }
+        - { in: path, name: year, required: true, schema: { type: integer, example: 0 } }
       responses:
-        '200': { description: OK }
+        '200': { description: GeoJSON FeatureCollection }
+        '404': { description: Not found }
   /v1/people:
     get:
-      summary: Generate people
+      summary: Generate people (deterministic per seed)
       parameters:
         - in: query
           name: count
-          schema: { type: integer }
+          schema: { type: integer, minimum: 1, maximum: 10000, default: 10 }
         - in: query
           name: seed
-          schema: { type: string }
+          schema: { type: string, default: demo }
       responses:
         '200': { description: OK }
   /v1/search:
     get:
-      summary: Search places
+      summary: Search places by name (max 50 results)
       parameters:
         - in: query
           name: q
           schema: { type: string }
       responses:
         '200': { description: OK }
+  /healthz:
+    get:
+      summary: Health check
+      responses:
+        '200': { description: ok }
