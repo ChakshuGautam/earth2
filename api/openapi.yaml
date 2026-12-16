@@ -4,21 +4,28 @@ info:
   version: 1.0.0
   description: |
     Free, open API for Earth-2, a fictional generated world. No key, no sign-up,
-    CORS open to every origin. All names and places are invented.
+    CORS open to every origin. Please keep request rates reasonable. All names and places are invented.
   license:
     name: Apache-2.0
     url: https://www.apache.org/licenses/LICENSE-2.0
 servers:
   - url: https://earth2.preview.egov.theflywheel.in
     description: Live API
+tags:
+  - name: live
+    description: Live REST API on earth2.preview.egov.theflywheel.in
+  - name: static
+    description: Static world pack on GitHub Pages (plain files, always up)
 paths:
   /v1/worlds:
     get:
+      tags: [live]
       summary: List worlds (with manifest)
       responses:
         '200': { description: OK }
   /v1/worlds/{version}/manifest:
     get:
+      tags: [live]
       summary: World manifest
       parameters:
         - { in: path, name: version, required: true, schema: { type: string, example: 1.0.0 } }
@@ -26,6 +33,7 @@ paths:
         '200': { description: OK }
   /v1/worlds/{version}/countries:
     get:
+      tags: [live]
       summary: List countries
       parameters:
         - { in: path, name: version, required: true, schema: { type: string, example: 1.0.0 } }
@@ -33,6 +41,7 @@ paths:
         '200': { description: OK }
   /v1/worlds/{version}/places:
     get:
+      tags: [live]
       summary: List places
       parameters:
         - { in: path, name: version, required: true, schema: { type: string, example: 1.0.0 } }
@@ -46,6 +55,7 @@ paths:
         '200': { description: OK }
   /v1/worlds/{version}/places/{id}:
     get:
+      tags: [live]
       summary: One place
       parameters:
         - { in: path, name: version, required: true, schema: { type: string, example: 1.0.0 } }
@@ -55,6 +65,7 @@ paths:
         '404': { description: Not found }
   /v1/worlds/{version}/languages:
     get:
+      tags: [live]
       summary: List languages
       parameters:
         - { in: path, name: version, required: true, schema: { type: string, example: 1.0.0 } }
@@ -62,6 +73,7 @@ paths:
         '200': { description: OK }
   /v1/worlds/{version}/languages/{id}:
     get:
+      tags: [live]
       summary: One language
       parameters:
         - { in: path, name: version, required: true, schema: { type: string, example: 1.0.0 } }
@@ -71,6 +83,7 @@ paths:
         '404': { description: Not found }
   /v1/worlds/{version}/languages/{id}/words:
     get:
+      tags: [live]
       summary: Vocabulary of a language
       parameters:
         - { in: path, name: version, required: true, schema: { type: string, example: 1.0.0 } }
@@ -80,6 +93,7 @@ paths:
         '404': { description: Not found }
   /v1/worlds/{version}/geometry/{level}:
     get:
+      tags: [live]
       summary: Boundaries as GeoJSON
       parameters:
         - { in: path, name: version, required: true, schema: { type: string, example: 1.0.0 } }
@@ -92,6 +106,7 @@ paths:
         '404': { description: Not found }
   /v1/worlds/{version}/history/{year}:
     get:
+      tags: [live]
       summary: Language areas for a year (0 to 8000, step 500)
       parameters:
         - { in: path, name: version, required: true, schema: { type: string, example: 1.0.0 } }
@@ -101,6 +116,7 @@ paths:
         '404': { description: Not found }
   /v1/people:
     get:
+      tags: [live]
       summary: Generate people (deterministic per seed)
       parameters:
         - in: query
@@ -113,6 +129,7 @@ paths:
         '200': { description: OK }
   /v1/search:
     get:
+      tags: [live]
       summary: Search places by name (max 50 results)
       parameters:
         - in: query
@@ -122,6 +139,62 @@ paths:
         '200': { description: OK }
   /healthz:
     get:
+      tags: [live]
       summary: Health check
       responses:
         '200': { description: ok }
+  /world/manifest.json:
+    servers: [{ url: "https://chakshugautam.github.io/earth2", description: "Static world pack (GitHub Pages)" }]
+    get:
+      tags: [static]
+      summary: World settings, counts, hashes
+      responses: { '200': { description: OK } }
+  /world/places.jsonl:
+    servers: [{ url: "https://chakshugautam.github.io/earth2", description: "Static world pack (GitHub Pages)" }]
+    get:
+      tags: [static]
+      summary: Every place, one JSON object per line
+      responses: { '200': { description: OK } }
+  /world/languages.jsonl:
+    servers: [{ url: "https://chakshugautam.github.io/earth2", description: "Static world pack (GitHub Pages)" }]
+    get:
+      tags: [static]
+      summary: Languages, one per line
+      responses: { '200': { description: OK } }
+  /world/words.jsonl:
+    servers: [{ url: "https://chakshugautam.github.io/earth2", description: "Static world pack (GitHub Pages)" }]
+    get:
+      tags: [static]
+      summary: Vocabularies, one language per line
+      responses: { '200': { description: OK } }
+  /world/geometry/{layer}.geojson:
+    servers: [{ url: "https://chakshugautam.github.io/earth2", description: "Static world pack (GitHub Pages)" }]
+    get:
+      tags: [static]
+      summary: Boundaries, land outline or road network as GeoJSON
+      parameters:
+        - in: path
+          name: layer
+          required: true
+          schema: { type: string, enum: [country, state, district, ward, place, land, roads] }
+      responses: { '200': { description: GeoJSON FeatureCollection } }
+  /world/history/{year}.geojson:
+    servers: [{ url: "https://chakshugautam.github.io/earth2", description: "Static world pack (GitHub Pages)" }]
+    get:
+      tags: [static]
+      summary: Language areas for a year (0 to 8000, step 500)
+      parameters:
+        - { in: path, name: year, required: true, schema: { type: integer, example: 0 } }
+      responses: { '200': { description: GeoJSON FeatureCollection } }
+  /world/terrain.json:
+    servers: [{ url: "https://chakshugautam.github.io/earth2", description: "Static world pack (GitHub Pages)" }]
+    get:
+      tags: [static]
+      summary: Height, biome, climate, rivers and towns per cell
+      responses: { '200': { description: OK } }
+  /world/tiles.pmtiles:
+    servers: [{ url: "https://chakshugautam.github.io/earth2", description: "Static world pack (GitHub Pages)" }]
+    get:
+      tags: [static]
+      summary: Vector tiles (PMTiles archive)
+      responses: { '200': { description: OK } }

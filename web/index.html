@@ -24,89 +24,16 @@
     #apibar b { color: #fff; }
     #apibar .tag { background: #065f46; color: #d1fae5; border-radius: 10px; padding: 1px 8px; font-size: 11px; white-space: nowrap; }
     #apibar .grow { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-    #apibar button { margin: 0; padding: 4px 10px; background: #2563eb; color: #fff; border: 0; border-radius: 5px; cursor: pointer; font-size: 13px; }
-    #apibar a { color: #93c5fd; }
-    #apiDot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; margin-right: 4px; }
-    #apiPanel { position: fixed; top: 42px; right: 12px; width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 60px); overflow: auto; z-index: 21; background: #fff; color: #111; border-radius: 8px; padding: 12px 16px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: 13px; display: none; }
-    #apiPanel h3 { margin: 12px 0 4px; font-size: 14px; }
-    #apiPanel code { background: #f3f4f6; padding: 1px 4px; border-radius: 3px; font-size: 12px; }
-    #apiPanel table { border-collapse: collapse; width: 100%; }
-    #apiPanel td { padding: 3px 4px; border-bottom: 1px solid #eee; vertical-align: top; }
-    #apiPanel td:first-child { white-space: nowrap; }
-    #apiPanel .note { color: #555; font-size: 12px; }
-    #apiPanel .warn { background: #fef3c7; color: #78350f; padding: 6px 8px; border-radius: 5px; margin: 6px 0; display: none; }
+    #apibar a.btn { padding: 4px 10px; background: #2563eb; color: #fff; border-radius: 5px; text-decoration: none; }
     #map { top: 36px !important; }
     .panel { top: 48px !important; }
   </style>
   <div id="apibar">
     <b>Earth-2 open data</b>
     <span class="tag">Free: no key, no sign-up</span>
-    <span class="grow">Use the world in your own apps. REST API + static files, CORS open, Apache-2.0.</span>
-    <span><span id="apiDot"></span><span id="apiStatus">checking API…</span></span>
-    <button id="apiToggle" aria-expanded="false" aria-controls="apiPanel">APIs ▾</button>
+    <span class="grow">REST API + static files, CORS open, Apache-2.0.</span>
+    <a class="btn" href="./api/" target="_blank" rel="noopener">API docs (Swagger)</a>
   </div>
-  <div id="apiPanel" role="dialog" aria-label="Earth-2 APIs">
-    <div class="note">Fictional world: all names and places are invented. Free for anyone: no key, no sign-up, any origin may call it (CORS <code>*</code>). Code and data under Apache-2.0. Please keep request rates reasonable.</div>
-    <div class="warn" id="apiWarn">The live API is not reachable from this browser right now. The static files below always work.</div>
-    <h3>Live REST API</h3>
-    <div class="note">Base <code>https://earth2.preview.egov.theflywheel.in</code> · <a href="./api/openapi.yaml" target="_blank" rel="noopener">OpenAPI spec</a></div>
-    <table id="apiLive"></table>
-    <h3>Static world pack (GitHub Pages)</h3>
-    <div class="note">Base <code id="staticBase"></code>. Plain files, cacheable; this map is built from them.</div>
-    <table id="apiStatic"></table>
-    <h3>Example</h3>
-    <code>curl "https://earth2.preview.egov.theflywheel.in/v1/people?count=3&amp;seed=hello"</code>
-  </div>
-  <script>
-  (function () {
-    var API = 'https://earth2.preview.egov.theflywheel.in';
-    var V = API + '/v1/worlds/1.0.0';
-    var live = [
-      ['/v1/worlds', 'Worlds and their manifest', API + '/v1/worlds'],
-      ['/v1/worlds/1.0.0/countries', 'Countries', V + '/countries'],
-      ['/v1/worlds/1.0.0/places?level=&parent=', 'Places (country, state, district, ward, place)', V + '/places?level=state'],
-      ['/v1/worlds/1.0.0/places/{id}', 'One place', null],
-      ['/v1/worlds/1.0.0/languages', 'Languages', V + '/languages'],
-      ['/v1/worlds/1.0.0/languages/{id}/words', 'A language’s vocabulary', null],
-      ['/v1/worlds/1.0.0/geometry/{level}', 'Boundaries as GeoJSON', V + '/geometry/country'],
-      ['/v1/worlds/1.0.0/history/{year}', 'Language areas, year 0–8000 step 500', V + '/history/0'],
-      ['/v1/people?count=&seed=', 'Generated people (max 10 000, same seed gives same people)', API + '/v1/people?count=5&seed=hello'],
-      ['/v1/search?q=', 'Search places by name', API + '/v1/search?q=an']
-    ];
-    var base = new URL('./world/', location.href).href;
-    var stat = [
-      ['manifest.json', 'World settings, counts, hashes'],
-      ['places.jsonl', 'Every place, one JSON per line'],
-      ['languages.jsonl', 'Languages'],
-      ['words.jsonl', 'Vocabularies'],
-      ['geometry/country.geojson', 'Also state, district, ward, place'],
-      ['geometry/land.geojson', 'Land outline'],
-      ['geometry/roads.geojson', 'Generated road network'],
-      ['history/0.geojson', 'Language areas; years 0–8000 step 500'],
-      ['terrain.json', 'Height, biome, climate, rivers, towns per cell'],
-      ['tiles.pmtiles', 'Vector tiles (PMTiles)']
-    ];
-    function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
-    function row(path, desc, href) {
-      return '<tr><td>' + (href ? '<a href="' + esc(href) + '" target="_blank" rel="noopener"><code>' + esc(path) + '</code></a>' : '<code>' + esc(path) + '</code>') + '</td><td>' + esc(desc) + '</td></tr>';
-    }
-    document.getElementById('apiLive').innerHTML = live.map(function (r) { return row(r[0], r[1], r[2]); }).join('');
-    document.getElementById('apiStatic').innerHTML = stat.map(function (r) { return row(r[0], r[1], base + r[0]); }).join('');
-    document.getElementById('staticBase').textContent = base;
-    var panel = document.getElementById('apiPanel'), btn = document.getElementById('apiToggle');
-    btn.onclick = function () { var open = panel.style.display !== 'block'; panel.style.display = open ? 'block' : 'none'; btn.setAttribute('aria-expanded', String(open)); };
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { panel.style.display = 'none'; btn.setAttribute('aria-expanded', 'false'); } });
-    var dot = document.getElementById('apiDot'), st = document.getElementById('apiStatus');
-    var ctl = new AbortController(); setTimeout(function () { ctl.abort(); }, 6000);
-    fetch(API + '/healthz', { signal: ctl.signal }).then(function (r) {
-      if (!r.ok) throw new Error(r.status);
-      dot.style.background = '#22c55e'; st.textContent = 'API online';
-    }).catch(function () {
-      dot.style.background = '#ef4444'; st.textContent = 'API offline (static files OK)';
-      document.getElementById('apiWarn').style.display = 'block';
-    });
-  })();
-  </script>
   <div id="map"></div>
   <div class="panel">
     <h1>Earth-2</h1>
