@@ -14,6 +14,8 @@ servers:
 tags:
   - name: live
     description: Live REST API on earth2.preview.egov.theflywheel.in
+  - name: fit
+    description: Real boundary trees fitted onto Earth-2 (see FIT.md); for transforming real datasets
   - name: static
     description: Static world pack on GitHub Pages (plain files, always up)
 paths:
@@ -137,6 +139,77 @@ paths:
           schema: { type: string }
       responses:
         '200': { description: OK }
+  /v1/fits:
+    get:
+      tags: [fit]
+      summary: List fitted countries (see FIT.md)
+      responses: { '200': { description: OK } }
+  /v1/fits/{name}:
+    get:
+      tags: [fit]
+      summary: Fit metadata (levels, counts, area, pixel size, languages)
+      parameters:
+        - { in: path, name: name, required: true, schema: { type: string } }
+      responses: { '200': { description: OK }, '404': { description: Not found } }
+  /v1/fits/{name}/nodes:
+    get:
+      tags: [fit]
+      summary: Fitted boundaries, filtered and paged
+      parameters:
+        - { in: path, name: name, required: true, schema: { type: string } }
+        - { in: query, name: level, schema: { type: string } }
+        - { in: query, name: parent, description: parent key or id, schema: { type: string } }
+        - { in: query, name: key, schema: { type: string } }
+        - { in: query, name: id, schema: { type: string } }
+        - { in: query, name: limit, schema: { type: integer, default: 1000, maximum: 5000 } }
+        - { in: query, name: offset, schema: { type: integer, default: 0 } }
+      responses: { '200': { description: OK } }
+  /v1/fits/{name}/geometry/{level}:
+    get:
+      tags: [fit]
+      summary: Polygons of one level as GeoJSON
+      parameters:
+        - { in: path, name: name, required: true, schema: { type: string } }
+        - { in: path, name: level, required: true, schema: { type: string } }
+      responses: { '200': { description: GeoJSON FeatureCollection } }
+  /v1/fits/{name}/digit/{file}:
+    get:
+      tags: [fit]
+      summary: DIGIT boundary-service files
+      parameters:
+        - { in: path, name: name, required: true, schema: { type: string } }
+        - in: path
+          name: file
+          required: true
+          schema: { type: string, enum: [hierarchy.json, boundaries.jsonl, relationships.jsonl, localization.jsonl] }
+      responses: { '200': { description: OK } }
+  /v1/fits/{name}/pick:
+    get:
+      tags: [fit]
+      summary: Point, person name and pattern for one token in a boundary
+      parameters:
+        - { in: path, name: name, required: true, schema: { type: string } }
+        - { in: query, name: node, required: true, description: boundary key or id, schema: { type: string } }
+        - { in: query, name: token, required: true, schema: { type: string } }
+        - { in: query, name: pattern, description: "X = digit, e.g. +234 9XX XXX XXXX", schema: { type: string } }
+      responses: { '200': { description: OK }, '404': { description: Unknown node } }
+    post:
+      tags: [fit]
+      summary: Picks for up to 10,000 tokens in one boundary
+      parameters:
+        - { in: path, name: name, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [node, tokens]
+              properties:
+                node: { type: string }
+                tokens: { type: array, maxItems: 10000, items: { type: string } }
+                pattern: { type: string }
+      responses: { '200': { description: OK } }
   /healthz:
     get:
       tags: [live]

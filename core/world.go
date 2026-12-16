@@ -31,6 +31,9 @@ type World struct {
 	Places   []Place
 	// cell -> place id at the finest (place) level, for convenience
 	CellPlace []string
+	// cell -> index of the owning country (Places[i] for i < number of
+	// countries); every cell has an owner, oceans included
+	CellCountry []int
 }
 
 const (
@@ -123,6 +126,7 @@ func BuildWorld(p *Planet, sim *LanguageSim, commIDs []string) *World {
 		capCells[i] = p.Settlements[ci].Cell
 	}
 	_, cellOwner := p.MultiSource(capCells, nil)
+	w.CellCountry = cellOwner
 	// settlement -> country
 	settleCountry := make([]int, C)
 	for i := range settleCountry {

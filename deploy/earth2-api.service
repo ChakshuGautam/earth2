@@ -4,6 +4,7 @@ After=network.target
 
 [Service]
 Environment=EARTH2_PACK_DIR=/var/lib/earth2/world
+Environment=EARTH2_FIT_DIR=/var/lib/earth2/fits
 Environment=PORT=8080
 ExecStart=/usr/local/bin/earth2-api
 Restart=always

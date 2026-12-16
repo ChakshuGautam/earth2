@@ -22,6 +22,13 @@ func main() {
 	http.HandleFunc("/v1/worlds/", srv.handleWorldPath)
 	http.HandleFunc("/v1/people", srv.handlePeople)
 	http.HandleFunc("/v1/search", srv.handleSearch)
+	fitDir := os.Getenv("EARTH2_FIT_DIR")
+	if fitDir == "" {
+		fitDir = "fits"
+	}
+	fits := &fitStore{dir: fitDir}
+	http.HandleFunc("/v1/fits", fits.handle)
+	http.HandleFunc("/v1/fits/", fits.handle)
 	http.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
 	port := os.Getenv("PORT")
 	if port == "" {
